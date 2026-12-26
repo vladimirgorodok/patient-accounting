@@ -1,176 +1,200 @@
 // Thin data layer: one function per collection/query, screens stay thin.
-import { db } from './firebase.js';
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
+// Supabase: single `records` table (kind, data jsonb); rows are { id, data }.
+import { supabase } from './supabaseClient.js';
+
+const toRow = (row) => ({ id: row.id, ...row.data });
+
+function rows(list) {
+  return (list || []).map(toRow);
+}
+
+async function listKind(kind) {
+  const { data, error } = await supabase
+    .from('records')
+    .select('id,data')
+    .eq('kind', kind);
+  if (error) throw error;
+  return rows(data);
+}
+
+async function insert(kind, data) {
+  const { data: row, error } = await supabase
+    .from('records')
+    .insert({ kind, data })
+    .select()
+    .single();
+  if (error) throw error;
+  return row.id;
+}
+
+async function update(id, data) {
+  const { error } = await supabase
+    .from('records')
+    .update({ data })
+    .eq('id', id);
+  if (error) throw error;
+  return id;
+}
+
+async function remove(id) {
+  const { error } = await supabase.from('records').delete().eq('id', id);
+  if (error) throw error;
+}
+
+async function getById(kind, id) {
+  const { data, error } = await supabase
+    .from('records')
+    .select('id,data')
+    .eq('kind', kind)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? toRow(data) : null;
+}
 
 // ---- patients ----
 export async function listPatients() {
-  const snap = await getDocs(collection(db, 'patients'));
-  const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const list = await listKind('patients');
   list.sort((a, b) => (a.lastName || '').localeCompare(b.lastName || '', 'ru'));
   return list;
 }
 
 export async function getPatient(id) {
-  const snap = await getDoc(doc(db, 'patients', id));
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  return getById('patients', id);
 }
 
 export async function savePatient(id, data) {
   if (id) {
-    await setDoc(doc(db, 'patients', id), data, { merge: true });
+    const cur = await getPatient(id);
+    const merged = { ...(cur || {}), ...data };
+    delete merged.id;
+    await update(id, merged);
     return id;
   }
-  const ref = await addDoc(collection(db, 'patients'), {
-    ...data,
-    createdAt: serverTimestamp(),
-  });
-  return ref.id;
+  return insert('patients', data);
 }
 
-// ---- photos (subcollection) ----
+// ---- photos ----
 export async function listPhotos(patientId) {
-  const snap = await getDocs(
-    query(collection(db, 'patients', patientId, 'photos'), orderBy('sort'))
+  const list = (await listKind('patient_photos')).filter(
+    (p) => p.patientId === patientId
   );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  list.sort((a, b) => (a.sort || 0) - (b.sort || 0));
+  return list;
 }
 
 export async function addPhoto(patientId, { url, sort }) {
-  const ref = await addDoc(collection(db, 'patients', patientId, 'photos'), {
-    url,
-    sort,
-    createdAt: serverTimestamp(),
-  });
-  return ref.id;
+  return insert('patient_photos', { patientId, url, sort });
 }
 
-// ---- patient requests (subcollection) ----
+// ---- patient requests ----
 export async function listPatientRequests(patientId) {
-  const snap = await getDocs(
-    query(collection(db, 'patients', patientId, 'requests'), orderBy('date', 'desc'))
+  const list = (await listKind('patient_requests')).filter(
+    (r) => r.patientId === patientId
   );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  return list;
 }
 
 export async function addPatientRequest(patientId, data) {
-  const ref = await addDoc(
-    collection(db, 'patients', patientId, 'requests'),
-    data
-  );
-  return ref.id;
+  return insert('patient_requests', { patientId, ...data });
 }
 
 // ---- requests dictionary ----
 export async function listRequests() {
-  const snap = await getDocs(
-    query(collection(db, 'requests'), orderBy('title'))
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const list = await listKind('requests');
+  list.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ru'));
+  return list;
 }
 
 export async function saveRequest(id, data) {
   if (id) {
-    await updateDoc(doc(db, 'requests', id), data);
+    const cur = (await listKind('requests')).find((r) => r.id === id);
+    const merged = { ...(cur || {}), ...data };
+    delete merged.id;
+    await update(id, merged);
     return id;
   }
-  const ref = await addDoc(collection(db, 'requests'), data);
-  return ref.id;
+  return insert('requests', data);
 }
 
 export async function deleteRequest(id) {
-  await deleteDoc(doc(db, 'requests', id));
+  await remove(id);
 }
 
 // ---- methods dictionary ----
 export async function listMethods() {
-  const snap = await getDocs(
-    query(collection(db, 'methods'), orderBy('title'))
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const list = await listKind('methods');
+  list.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ru'));
+  return list;
 }
 
 export async function saveMethod(id, data) {
   if (id) {
-    await updateDoc(doc(db, 'methods', id), data);
+    const cur = (await listKind('methods')).find((m) => m.id === id);
+    const merged = { ...(cur || {}), ...data };
+    delete merged.id;
+    await update(id, merged);
     return id;
   }
-  const ref = await addDoc(collection(db, 'methods'), data);
-  return ref.id;
+  return insert('methods', data);
 }
 
 export async function deleteMethod(id) {
-  await deleteDoc(doc(db, 'methods', id));
+  await remove(id);
 }
 
-// ---- sessions ----
-function toSession(snap) {
-  const d = snap.data();
-  return {
-    id: snap.id,
-    ...d,
-    datetime: d.datetime?.toDate ? d.datetime.toDate() : d.datetime,
-  };
+// ---- sessions (datetime stored as epoch millis, returned as Date) ----
+function toSession(row) {
+  const s = toRow(row);
+  const d = Number(s.datetime);
+  return { ...s, datetime: Number.isFinite(d) ? new Date(d) : s.datetime };
+}
+
+async function listAllSessionsRaw() {
+  const list = await listKind('sessions');
+  list.sort((a, b) => Number(a.datetime || 0) - Number(b.datetime || 0));
+  return list;
 }
 
 export async function listSessionsByMonth(month /* "YYYY-MM" */) {
   const [y, m] = month.split('-').map(Number);
-  const start = new Date(y, m - 1, 1);
-  const end = new Date(y, m, 1);
-  const snap = await getDocs(
-    query(
-      collection(db, 'sessions'),
-      where('datetime', '>=', Timestamp.fromDate(start)),
-      where('datetime', '<', Timestamp.fromDate(end)),
-      orderBy('datetime')
-    )
-  );
-  return snap.docs.map(toSession);
+  const start = new Date(y, m - 1, 1).getTime();
+  const end = new Date(y, m, 1).getTime();
+  const list = (await listAllSessionsRaw()).filter((s) => {
+    const t = Number(s.datetime);
+    return t >= start && t < end;
+  });
+  return list.map(toSession);
 }
 
 export async function listSessionsByPatient(patientId) {
-  const snap = await getDocs(
-    query(
-      collection(db, 'sessions'),
-      where('patientId', '==', patientId),
-      orderBy('datetime', 'desc')
-    )
-  );
-  return snap.docs.map(toSession);
+  const list = (await listAllSessionsRaw())
+    .filter((s) => s.patientId === patientId)
+    .sort((a, b) => Number(b.datetime || 0) - Number(a.datetime || 0));
+  return list.map(toSession);
 }
 
 export async function listAllSessions() {
-  const snap = await getDocs(collection(db, 'sessions'));
-  return snap.docs.map(toSession);
+  return (await listAllSessionsRaw()).map(toSession);
 }
 
 export async function getSession(id) {
-  const snap = await getDoc(doc(db, 'sessions', id));
-  return snap.exists() ? toSession(snap) : null;
+  const row = await getById('sessions', id);
+  return row ? toSession(row) : null;
 }
 
 export async function saveSession(id, data) {
   const payload = { ...data };
   if (payload.datetime instanceof Date) {
-    payload.datetime = Timestamp.fromDate(payload.datetime);
+    payload.datetime = payload.datetime.getTime();
   }
   if (id) {
-    await updateDoc(doc(db, 'sessions', id), payload);
+    const cur = await getById('sessions', id);
+    const merged = { ...(cur || {}), ...payload };
+    delete merged.id;
+    await update(id, merged);
     return id;
   }
-  const ref = await addDoc(collection(db, 'sessions'), payload);
-  return ref.id;
+  return insert('sessions', payload);
 }

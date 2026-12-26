@@ -3,6 +3,8 @@ package com.mypractice.patients
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -16,13 +18,16 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.google.firebase.auth.FirebaseAuth
+import com.mypractice.patients.data.supabase
+import io.github.jan.supabase.gotrue.SessionStatus
+import io.github.jan.supabase.gotrue.auth
 import com.mypractice.patients.ui.AppTheme
 import com.mypractice.patients.ui.CalendarScreen
 import com.mypractice.patients.ui.DictionariesScreen
@@ -55,14 +60,13 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Root() {
-    val auth = FirebaseAuth.getInstance()
-    var user by remember { mutableStateOf(auth.currentUser) }
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
-    }
+    val status by supabase.auth.sessionStatus.collectAsState()
+    val user = (status as? SessionStatus.Authenticated)?.session?.user
 
+    if (status is SessionStatus.LoadingFromStorage) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Загрузка…") }
+        return
+    }
     if (user == null) {
         LoginScreen()
         return

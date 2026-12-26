@@ -1,6 +1,6 @@
 package com.mypractice.patients.data
 
-import com.google.firebase.Timestamp
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -31,7 +31,7 @@ data class Session(
     val id: String,
     val patientId: String,
     val type: String,            // "session" | "consultation"
-    val datetime: Timestamp,
+    val datetime: Long,          // epoch millis
     val durationMin: Int,
     val methodId: String,
     val status: String,          // "planned" | "done" | "canceled"
@@ -48,20 +48,20 @@ data class Session(
         if (!isSession || paymentAmount <= 0) 0.0
         else paymentAmount * (methods.find { it.id == methodId }?.deductionRate ?: 50.0) / 100.0
 
-    fun dateStr(): String = DATE.format(datetime.toDate().toInstant().atZone(ZoneId.systemDefault()))
-    fun timeStr(): String = TIME.format(datetime.toDate().toInstant().atZone(ZoneId.systemDefault()))
+    fun dateStr(): String = DATE.format(Instant.ofEpochMilli(datetime).atZone(ZoneId.systemDefault()))
+    fun timeStr(): String = TIME.format(Instant.ofEpochMilli(datetime).atZone(ZoneId.systemDefault()))
 
     companion object {
         val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-        fun now(): Timestamp = Timestamp.now()
+        fun now(): Long = System.currentTimeMillis()
 
-        fun parseDateTime(s: String): Timestamp = try {
+        fun parseDateTime(s: String): Long = try {
             val ldt = LocalDateTime.parse(s.trim(), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-            Timestamp(ldt.atZone(ZoneId.systemDefault()).toInstant())
+            ldt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         } catch (_: Exception) {
-            Timestamp.now()
+            System.currentTimeMillis()
         }
 
         fun empty(patientId: String) = Session(
@@ -73,7 +73,7 @@ data class Session(
     }
 }
 
-// ---- parsers from Firestore maps ----
+// ---- parsers from JSON maps ----
 
 private fun s(m: Map<String, Any?>, k: String): String = m[k] as? String ?: ""
 private fun d(m: Map<String, Any?>, k: String): Double = (m[k] as? Number)?.toDouble() ?: 0.0
@@ -98,7 +98,7 @@ fun parseSession(id: String, m: Map<String, Any?>) = Session(
     id = id,
     patientId = s(m, "patientId"),
     type = s(m, "type").ifBlank { "session" },
-    datetime = m["datetime"] as? Timestamp ?: Timestamp.now(),
+    datetime = (m["datetime"] as? Number)?.toLong() ?: Session.now(),
     durationMin = i(m, "durationMin").takeIf { it > 0 } ?: 60,
     methodId = s(m, "methodId"),
     status = s(m, "status").ifBlank { "planned" },

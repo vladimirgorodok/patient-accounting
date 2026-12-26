@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth } from './firebase.js';
+import { supabase } from './supabaseClient.js';
 import Login from './screens/Login.jsx';
 import Patients from './screens/Patients.jsx';
 import PatientDetail from './screens/PatientDetail.jsx';
@@ -20,7 +19,13 @@ export default function App() {
   const [user, setUser] = useState(undefined); // undefined = loading
   const [history, setHistory] = useState([{ screen: 'patients', params: {} }]);
 
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) =>
+      setUser(session?.user ?? null)
+    );
+    return () => sub.subscription.unsubscribe();
+  }, []);
 
   const route = history[history.length - 1];
   const navigate = (screen, params = {}) =>
@@ -55,7 +60,7 @@ export default function App() {
         </nav>
         <button
           className="btn ghost"
-          onClick={() => signOut(auth)}
+          onClick={() => supabase.auth.signOut()}
           title={user.email}
         >
           Выйти

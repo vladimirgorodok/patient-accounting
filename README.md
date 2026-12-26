@@ -1,6 +1,6 @@
 # Учёт пациентов
 
-APK (Kotlin) + веб (React) на Firebase: Auth (Email/Password), Firestore (офлайн-кэш), Storage (фото).
+APK (Kotlin) + веб (React) на Supabase: Auth (Email/Password), таблица `public.records` (`kind` + `data jsonb`), Storage (фото).
 Схема данных и правила расчёта: [SPEC.md](SPEC.md).
 
 ## Структура
@@ -11,37 +11,19 @@ web/       веб-клиент (Vite + React)
 SPEC.md    схема базы, экраны, формулы отчислений
 ```
 
-## Firebase — что уже должно быть сделано (консоль)
+## Supabase — что уже должно быть сделано (консоль)
 
-1. Проект `patients`, Authentication → Email/Password включён.
-2. Firestore в production-режиме, регион Европа. Rules (вкладка Rules):
-```
-rules_version '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}
-```
-3. Storage, те же правила:
-```
-service firebase.storage {
-  match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}
-```
-4. Первый аккаунт: Authentication → Users → Add user (email + пароль) — им вы входите в приложение.
-5. Android-приложение с package `com.mypractice.patients` → скачать `google-services.json`.
-6. Web-приложение → скопировать `firebaseConfig`.
+1. https://supabase.com → войти (GitHub или email). Проект создаётся бесплатно, без карты.
+2. SQL-редактор: открыть `supabase/migrations/0001_schema.sql`, скопировать его содержимое (не путь!) и выполнить — создаст таблицу `records(id, kind, data jsonb)` и доступ. Затем там же выполнить `supabase/migrations/0002_storage.sql` (политики bucket `photos`; сначала создайте bucket).
+3. Storage → создать bucket `photos`.
+4. Authentication → Users → Add user (email + пароль) — им вы входите в приложение (Android APK и веб).
+5. Ключи: Project URL уже указан (`https://kfwgnxrgoutixyqkpjpm.supabase.co`), осталось вставить anon public key из Project Settings → API вместо заглушки `PASTE_ME_SUPABASE_ANON_KEY` в `web/src/supabaseClient.js` и `android/.../data/SupabaseClient.kt`.
+
+Безопасность: RLS — single-user demo, policy `allow_all_records` (открытый доступ), задана в миграции.
 
 ## Android
 
-Исходники уже подписаны: `android/release.jks` (пароль `patients123`, alias `patients`).
+Локальная подпись: `android/release.jks` (в git не входит; пароль/alias берутся из env `KS_PASS` / `KS_ALIAS`, alias по умолчанию `patients`).
 
 **Сборка через GitHub Actions (основной путь):**
 1. Репозиторий публичный, запушить = CI запустился сам.
@@ -57,9 +39,10 @@ git tag v1.0 && git push origin v1.0
 cd android && ./gradlew assembleRelease   # подписанный, если задан KS_PASS
 cd android && ./gradlew assembleDebug     # для отладки
 ```
-`google-services.json` сейчас заглушка — заменить на реальный из консоли Firebase, иначе приложение не подключится к базе.
 
-⚠️ **Репозиторий публичный**: keystore в него не входит (лежит только в секретах Actions). `google-services.json` и `firebaseConfig` публичны по дизайну Firebase — базу защищают правила Auth, не ключи. Пароль keystore нигде в репозитории не хранится.
+Параметры клиента Supabase в `SupabaseClient.kt`: URL уже заполнен, заменить заглушку ключа `PASTE_ME_SUPABASE_ANON_KEY` на anon public key, иначе приложение не подключится к базе.
+
+⚠️ **Репозиторий публичный**: keystore в него не входит (лежит только в секретах Actions). Ключи Supabase (URL, anon key) публичны по дизайну — базу защищает Auth. Пароль keystore нигде в репозитории не хранится.
 
 ## Веб
 
@@ -69,12 +52,12 @@ npm install
 npm run build        # проверка, сборка в web/dist
 npm run dev          # локально в браузере
 ```
-1. Вставить реальный `firebaseConfig` в `web/src/firebase.js` (сейчас заглушки `PASTE_ME`), закоммитить.
+1. Вставить anon public key в `web/src/supabaseClient.js` и `SupabaseClient.kt` (заглушка `PASTE_ME_SUPABASE_ANON_KEY`), закоммитить.
 2. Репозиторий → **Settings → Pages → Source: GitHub Actions** (один раз).
 3. Запушить → workflow «Web (GitHub Pages)» соберёт и опубликует.
 4. Сайт: `https://<ваш-логин>.github.io/<имя-репозитория>/`
 
-Firebase Auth: домен сайта указывать не обязательно (вход по email/паролю работает с любого), но в Authentication → Settings → Authorized domains добавьте ваш `*.github.io` — пригодится для писем со сбросом пароля.
+Supabase Auth: вход по email/паролю работает с любого домена; для писем со сбросом пароля добавьте ваш `*.github.io` в Site URL в настройках Authentication.
 
 ## Экраны
 

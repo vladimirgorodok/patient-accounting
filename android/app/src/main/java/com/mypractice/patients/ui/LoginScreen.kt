@@ -11,13 +11,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.google.firebase.auth.FirebaseAuth
-import com.mypractice.patients.ui.Field
+import com.mypractice.patients.data.supabase
+import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.gotrue.providers.builtin.Email
+import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen() {
@@ -25,6 +28,7 @@ fun LoginScreen() {
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -42,8 +46,18 @@ fun LoginScreen() {
                 if (email.isBlank() || password.isBlank()) return@Button
                 busy = true
                 error = null
-                FirebaseAuth.getInstance().signInWithEmailAndPassword(email.trim(), password)
-                    .addOnCompleteListener { busy = false; if (!it.isSuccessful) error = "Ошибка входа: проверьте email и пароль" }
+                scope.launch {
+                    try {
+                        supabase.auth.signInWith(Email) {
+                            this.email = email.trim()
+                            this.password = password
+                        }
+                    } catch (e: Exception) {
+                        error = "Ошибка входа: проверьте email и пароль"
+                    } finally {
+                        busy = false
+                    }
+                }
             },
             enabled = !busy,
         ) {

@@ -1,32 +1,28 @@
 # Patient accounting — spec
 
-BaaS: Firebase (Auth Email/Password, Firestore, Storage). Single user, single account.
-Offline: Firestore persistence on (Android default, web enableIndexedDbPersistence).
+BaaS: Supabase (Auth Email/Password, таблица `public.records` (`kind` + `data jsonb`), Storage). Single user, single account.
+Данные читаются периодически (poll ~2 сек, у Supabase-клиента нет snapshot-прослушивания).
 
-## Firestore schema
+## Records schema (public.records)
+
+Строка: `id uuid, kind text, data jsonb`. `kind` — один из: `patients`, `requests`, `methods`, `sessions`, `patient_requests`, `patient_photos`.
+Ключи в `data` — camelCase, поля те же, что и в старых Firestore-картах:
 
 ```
-patients/{id}
-  lastName, firstName, middleName : string
+patients           lastName, firstName, middleName : string
   dob : "YYYY-MM-DD"
   address : string
-  methodIds : string[]          // multi-select of methods/{id}
-  createdAt : timestamp
-patients/{id}/photos/{id}
-  url : string, sort : number, createdAt : timestamp
-patients/{id}/requests/{id}     // patient's requests (history)
-  requestId : string            // ref into requests/ dictionary
+  methodIds : string[]          // multi-select of methods (id)
+patient_photos     url : string, sort : number
+patient_requests   requestId : string            // ref into requests
   date : "YYYY-MM-DD"
   comment : string
-requests/{id}                   // dictionary of request types
-  title : string
-methods/{id}                    // dictionary of work methods
-  title : string
+requests           title : string
+methods            title : string
   deductionRate : number        // percent, default 50
-sessions/{id}
-  patientId : string
+sessions           patientId : string
   type : "session" | "consultation"
-  datetime : Timestamp
+  datetime : epoch millis number
   durationMin : number
   methodId : string             // required when type == "session"
   status : "planned" | "done" | "canceled"
@@ -45,18 +41,16 @@ Report (per month M):
 - Fact: sum of deductionActual where `deductionPaidAt in M`.
 - Debt: sessions `type=session, status=done, deductionActual == null` (list).
 
-## Security rules (both Firestore and Storage)
+## Security rules (Supabase RLS)
 
-```
-allow read, write: if request.auth != null;
-```
+Single-user demo, open access: policy `allow_all_records` (see `supabase/migrations/0001_schema.sql`).
 
 ## Screens (same for Android and web)
 
 1. Login — email/password.
 2. Patients — list + search (name) + add.
 3. Patient detail — photo gallery (add from storage, tap = fullscreen swipe pager),
-   edit name/dob/address, requests (dropdown of requests/ dict + date + comment),
+   edit name/dob/address, requests (dropdown of requests + date + comment),
    methods multi-select, session history (upcoming + past).
 4. Calendar — month grid, marks for sessions/consultations, day list, tap = session edit, add.
 5. Session edit — type, date/time, duration, method (session only), status,
@@ -64,8 +58,8 @@ allow read, write: if request.auth != null;
 6. Dictionaries — requests CRUD; methods CRUD (title + deductionRate).
 7. Report — month picker; plan / fact / debt stats; unpaid list → jumps to session.
 
-## Firebase config placeholders
+## Supabase config placeholders
 
-- Android: `android/app/google-services.json` (user drops it in).
-- Web: `web/src/firebase.js` exports config object — placeholder until user pastes it.
-- Package name: `com.mypractice.patients`.
+- Android: `SupabaseClient.kt` — Project URL + `PASTE_ME_SUPABASE_ANON_KEY`.
+- Web: `web/src/supabaseClient.js` — Project URL + `PASTE_ME_SUPABASE_ANON_KEY` (anon public key from Project Settings → API).
+- Storage bucket: `photos`.

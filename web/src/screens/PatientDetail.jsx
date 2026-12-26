@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
-import { storage } from '../firebase.js';
+import { supabase } from '../supabaseClient.js';
 import {
   addPatientRequest,
   addPhoto,
@@ -99,8 +98,12 @@ export default function PatientDetail({ id, navigate, back }) {
     setUploading(true);
     try {
       const path = `patients/${id}/photos/${Date.now()}-${file.name}`;
-      const snap = await uploadBytes(storageRef(storage, path), file);
-      const url = await getDownloadURL(snap.ref);
+      const { error: upErr } = await supabase.storage
+        .from('photos')
+        .upload(path, file);
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from('photos').getPublicUrl(path);
+      const url = pub.publicUrl;
       await addPhoto(id, { url, sort: (photos.at(-1)?.sort || 0) + 1 });
       const ph = await listPhotos(id);
       setPhotos(ph);

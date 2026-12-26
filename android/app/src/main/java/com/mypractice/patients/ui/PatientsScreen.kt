@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
-import com.google.firebase.firestore.FieldValue
 import com.mypractice.patients.data.Db
 import com.mypractice.patients.data.Patient
 import com.mypractice.patients.data.parsePatient
@@ -97,7 +96,6 @@ fun PatientsScreen(onOpen: (String) -> Unit) {
                 mapOf(
                     "lastName" to last, "firstName" to first, "middleName" to middle,
                     "dob" to dob, "address" to address, "methodIds" to emptyList<String>(),
-                    "createdAt" to FieldValue.serverTimestamp(),
                 ),
             )
             adding = false

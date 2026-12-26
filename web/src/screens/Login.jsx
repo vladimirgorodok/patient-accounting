@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../firebase.js';
+import { supabase } from '../supabaseClient.js';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -13,7 +12,11 @@ export default function Login() {
     setError('');
     setBusy(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      const { error: authErr } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (authErr) throw authErr;
     } catch (err) {
       setError(err.message);
     } finally {

@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,9 +53,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.storage.FirebaseStorage
 import com.mypractice.patients.data.Db
+import com.mypractice.patients.data.supabase
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.mypractice.patients.data.Patient
 import com.mypractice.patients.data.PatientReq
 import com.mypractice.patients.data.Photo
@@ -99,24 +103,32 @@ fun PatientDetailScreen(
 
     var fullIndex by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val uploadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val bytes = context.contentResolver.openInputStream(uri)?.readBytes() ?: return@rememberLauncherForActivityResult
         val name = "${System.currentTimeMillis()}.jpg"
-        val ref = FirebaseStorage.getInstance().reference.child("photos/$patientId/$name")
-        ref.putBytes(bytes).addOnSuccessListener {
-            ref.downloadUrl.addOnSuccessListener { url ->
-                Db.set(
-                    "patients/$patientId/photos/${Db.newId("patients/$patientId/photos")}",
-                    mapOf(
-                        "url" to url.toString(),
-                        "sort" to System.currentTimeMillis(),
-                        "createdAt" to FieldValue.serverTimestamp(),
-                    ),
-                )
+        scope.launch {
+            try {
+                val path = "patients/$patientId/$name"
+                withContext(Dispatchers.IO) {
+                    supabase.storage.from("photos").upload(path, bytes)
+                    val url = supabase.storage.from("photos").publicUrl(path)
+                    Db.set(
+                        "patients/$patientId/photos/${Db.newId("patients/$patientId/photos")}",
+                        mapOf(
+                            "url" to url,
+                            "sort" to System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    "Не удалось загрузить фото: ${e.message ?: "ошибка"}",
+                    Toast.LENGTH_LONG,
+                ).show()
             }
-        }.addOnFailureListener {
-            Toast.makeText(context, "Фото временно недоступны (Storage не подключён)", Toast.LENGTH_LONG).show()
         }
     }
 
