@@ -67,6 +67,7 @@ import com.mypractice.patients.data.Photo
 import com.mypractice.patients.data.Session
 import com.mypractice.patients.data.parsePatient
 import com.mypractice.patients.data.parsePatientReq
+import com.mypractice.patients.data.parsePayment
 import com.mypractice.patients.data.parsePhoto
 import com.mypractice.patients.data.parseReq
 import com.mypractice.patients.data.parseSession
@@ -93,6 +94,7 @@ fun PatientDetailScreen(
     val patientReqs = useList("patients/$patientId/requests", ::parsePatientReq)
     val methods = useList("methods", ::parseMethod)
     val sessions = useList("sessions", ::parseSession).filter { it.patientId == patientId }
+    val payments = useList("payments", ::parsePayment).filter { it.patientId == patientId }
 
     var last by remember { mutableStateOf("") }
     var first by remember { mutableStateOf("") }
@@ -283,6 +285,29 @@ fun PatientDetailScreen(
                 }
             }
             if (sessions.isEmpty()) Text("Сеансов нет", style = MaterialTheme.typography.bodySmall)
+
+            // ---- standalone payments ----
+            SectionTitle("Оплаты")
+            payments.sortedByDescending { it.date }.forEach { p ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${fmtDateRu(p.date)} · ${p.comment.ifBlank { "Оплата" }}")
+                        Text(
+                            "${money(p.amount)} ₽",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = { Db.delete("payments/${p.id}") }) {
+                        Icon(Icons.Default.Delete, "Удалить оплату", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            if (payments.isEmpty()) Text("Отдельных оплат нет", style = MaterialTheme.typography.bodySmall)
+
             androidx.compose.foundation.layout.Spacer(Modifier.size(80.dp))
         }
     }

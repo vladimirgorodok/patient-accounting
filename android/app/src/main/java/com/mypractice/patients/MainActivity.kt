@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Groups
@@ -57,6 +58,7 @@ import com.mypractice.patients.ui.DictionariesScreen
 import com.mypractice.patients.ui.LoginScreen
 import com.mypractice.patients.ui.PatientDetailScreen
 import com.mypractice.patients.ui.PatientsScreen
+import com.mypractice.patients.ui.PaymentsScreen
 import com.mypractice.patients.ui.ReportScreen
 import com.mypractice.patients.ui.SessionEditScreen
 import com.mypractice.patients.ui.ThemeDialog
@@ -67,6 +69,7 @@ private sealed interface Screen {
     data class Patient(val id: String) : Screen
     data object Calendar : Screen
     data class Session(val id: String, val patientId: String, val backTo: Screen) : Screen
+    data object Payments : Screen
     data object Dictionaries : Screen
     data object Report : Screen
 }
@@ -126,6 +129,7 @@ private fun Root() {
     val tabs = listOf(
         Screen.Patients to ("Пациенты" to Icons.Default.Groups),
         Screen.Calendar to ("Календарь" to Icons.Default.CalendarMonth),
+        Screen.Payments to ("Оплаты" to Icons.Default.AccountBalanceWallet),
         Screen.Dictionaries to ("Справочники" to Icons.Default.MenuBook),
         Screen.Report to ("Отчёт" to Icons.Default.Description),
     )
@@ -217,6 +221,9 @@ private fun Root() {
                 onOpenPatient = { screen = Screen.Patient(it) },
             )
 
+            is Screen.Payments -> PaymentsScreen(
+                onOpenSession = { id -> screen = Screen.Session(id, "", Screen.Payments) },
+            )
             is Screen.Dictionaries -> DictionariesScreen()
             is Screen.Report -> ReportScreen(onOpenSession = { screen = Screen.Session(it, "", Screen.Report) })
         }

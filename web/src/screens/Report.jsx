@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { listAllSessions, listMethods, listPatients } from '../db.js';
+import {
+  listAllSessions,
+  listMethods,
+  listPatients,
+  listPayments,
+} from '../db.js';
 import { usePoll } from '../usePoll.js';
 import { fmtMoney, monthStats, planForSession } from '../calc.js';
-import { fmtDateTime, monthLabel, shiftMonth } from '../util.js';
+import { asDate, fmtDateTime, localDateKey, monthLabel, shiftMonth } from '../util.js';
 
 export default function Report({ navigate }) {
   const [month, setMonth] = useState(() => {
@@ -12,23 +17,26 @@ export default function Report({ navigate }) {
   const [sessions, setSessions] = useState([]);
   const [methods, setMethods] = useState([]);
   const [patients, setPatients] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([listAllSessions(), listMethods(), listPatients()])
-      .then(([s, m, p]) => {
+    Promise.all([listAllSessions(), listMethods(), listPatients(), listPayments()])
+      .then(([s, m, p, pay]) => {
         setSessions(s);
         setMethods(m);
         setPatients(p);
+        setPayments(pay);
       })
       .catch((e) => setError(e.message));
   }, []);
   usePoll(() => {
-    Promise.all([listAllSessions(), listMethods(), listPatients()])
-      .then(([s, m, p]) => {
+    Promise.all([listAllSessions(), listMethods(), listPatients(), listPayments()])
+      .then(([s, m, p, pay]) => {
         setSessions(s);
         setMethods(m);
         setPatients(p);
+        setPayments(pay);
       })
       .catch(() => {});
   }, 4000);
@@ -45,6 +53,16 @@ export default function Report({ navigate }) {
     (a, s) => a + planForSession(s, methodsById),
     0
   );
+  const sessionPaid = sessions.reduce((a, s) => {
+    const amount = Math.round(Number(s.paymentAmount) || 0);
+    if (amount <= 0) return a;
+    const d = s.paymentDate || localDateKey(asDate(s.datetime));
+    return d && d.slice(0, 7) === month ? a + amount : a;
+  }, 0);
+  const otherPaid = payments.reduce((a, p) => {
+    const amount = Math.round(Number(p.amount) || 0);
+    return (p.date || '').slice(0, 7) === month ? a + amount : a;
+  }, 0);
 
   return (
     <div className="content">
@@ -71,6 +89,18 @@ export default function Report({ navigate }) {
       {error && <p className="error">{error}</p>}
 
       <div className="stats">
+        <div className="stat">
+          <span className="stat-label">Оплаты за сеансы и консультации</span>
+          <span className="stat-value">{fmtMoney(sessionPaid)} ₽</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Прочие оплаты</span>
+          <span className="stat-value">{fmtMoney(otherPaid)} ₽</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Всего получено</span>
+          <span className="stat-value">{fmtMoney(sessionPaid + otherPaid)} ₽</span>
+        </div>
         <div className="stat">
           <span className="stat-label">План отчислений</span>
           <span className="stat-value">{fmtMoney(plan)} ₽</span>

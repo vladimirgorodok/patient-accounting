@@ -3,11 +3,13 @@ import { supabase } from '../supabaseClient.js';
 import {
   addPatientRequest,
   addPhoto,
+  deletePayment,
   deleteSession,
   getPatient,
   listMethods,
   listPatientRequests,
   listPatients,
+  listPaymentsByPatient,
   listPhotos,
   listRequests,
   listSessionsByPatient,
@@ -25,6 +27,7 @@ export default function PatientDetail({ id, navigate, back }) {
   const [patientRequests, setPatientRequests] = useState([]);
   const [methods, setMethods] = useState([]);
   const [sessions, setSessions] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [patientNames, setPatientNames] = useState({});
   const [error, setError] = useState('');
 
@@ -51,14 +54,16 @@ export default function PatientDetail({ id, navigate, back }) {
       listMethods(),
       listSessionsByPatient(id),
       listPatients(),
+      listPaymentsByPatient(id),
     ])
-      .then(([p, ph, dict, preq, meth, sess, allPatients]) => {
+      .then(([p, ph, dict, preq, meth, sess, allPatients, pay]) => {
         setPatient(p);
         setPhotos(ph);
         setRequests(dict);
         setPatientRequests(preq);
         setMethods(meth);
         setSessions(sess);
+        setPayments(pay);
         setPatientNames(
           Object.fromEntries(
             allPatients.map((x) => [x.id, fullName(x)])
@@ -76,6 +81,22 @@ export default function PatientDetail({ id, navigate, back }) {
       .then(setSessions)
       .catch(() => {});
   }, 3000);
+  usePoll(() => {
+    listPaymentsByPatient(id)
+      .then(setPayments)
+      .catch(() => {});
+  }, 4000);
+
+  async function removePayment(paymentId) {
+    if (!confirm('Удалить оплату?')) return;
+    setError('');
+    try {
+      await deletePayment(paymentId);
+      setPayments((prev) => prev.filter((p) => p.id !== paymentId));
+    } catch (e) {
+      setError(e.message);
+    }
+  }
 
   async function removeSession(sessionId) {
     if (!confirm('Удалить запись?')) return;
@@ -327,6 +348,36 @@ export default function PatientDetail({ id, navigate, back }) {
             <span className="muted">Справочник методов пуст</span>
           )}
         </div>
+      </section>
+
+      <section className="card">
+        <h3>Оплаты</h3>
+        {payments.length === 0 ? (
+          <span className="muted">Отдельных оплат нет</span>
+        ) : (
+          <ul className="list">
+            {payments.map((p) => (
+              <li key={p.id} className="row-item">
+                <div className="row-btn" style={{ cursor: 'default' }}>
+                  <span className="row-title">
+                    {fmtDate(p.date)} · {p.comment || 'Оплата'}
+                  </span>
+                  <span className="pay-amount">
+                    {Math.round(Number(p.amount) || 0).toLocaleString('ru-RU')} ₽
+                  </span>
+                </div>
+                <button
+                  className="icon-btn row-del"
+                  aria-label="Удалить оплату"
+                  title="Удалить оплату"
+                  onClick={() => removePayment(p.id)}
+                >
+                  <TrashIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="card">

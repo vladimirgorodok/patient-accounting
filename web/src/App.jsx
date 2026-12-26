@@ -7,11 +7,13 @@ import PatientDetail from './screens/PatientDetail.jsx';
 import Calendar from './screens/Calendar.jsx';
 import SessionEdit from './screens/SessionEdit.jsx';
 import Dictionaries from './screens/Dictionaries.jsx';
+import Payments from './screens/Payments.jsx';
 import Report from './screens/Report.jsx';
 
 const TABS = [
   ['patients', 'Пациенты', 'patients'],
   ['calendar', 'Календарь', 'calendar'],
+  ['payments', 'Оплаты', 'wallet'],
   ['dictionaries', 'Справочники', 'book'],
   ['report', 'Отчёт', 'chart'],
 ];
@@ -42,6 +44,13 @@ function NavIcon({ name }) {
       <>
         <path d="M3 3v18h18" />
         <path d="M7 15v3M12 10v8M17 6v12" />
+      </>
+    ),
+    wallet: (
+      <>
+        <path d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1" />
+        <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2z" />
+        <path d="M16 13h.01" />
       </>
     ),
   }[name];
@@ -131,6 +140,7 @@ export default function App() {
           <PatientDetail navigate={navigate} back={back} id={params.id} />
         )}
         {screen === 'calendar' && <Calendar navigate={navigate} />}
+        {screen === 'payments' && <Payments navigate={navigate} />}
         {screen === 'session' && (
           <SessionEdit navigate={navigate} back={back} {...params} />
         )}

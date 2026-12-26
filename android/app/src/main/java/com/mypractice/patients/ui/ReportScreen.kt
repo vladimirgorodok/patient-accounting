@@ -34,6 +34,7 @@ import com.mypractice.patients.data.fmtDateRu
 import com.mypractice.patients.data.money
 import com.mypractice.patients.data.parseMethod
 import com.mypractice.patients.data.parsePatient
+import com.mypractice.patients.data.parsePayment
 import com.mypractice.patients.data.parseSession
 import com.mypractice.patients.data.useList
 import java.time.YearMonth
@@ -49,6 +50,7 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
     val sessions = useList("sessions", ::parseSession)
     val patients = useList("patients", ::parsePatient)
     val methods = useList("methods", ::parseMethod)
+    val payments = useList("payments", ::parsePayment)
 
     var month by remember { mutableStateOf(YearMonth.now()) }
     val prefix = "%04d-%02d".format(month.year, month.monthValue)
@@ -70,6 +72,9 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
     val consultSum = sessions.filter {
         !it.isSession && it.status == "done" && (it.paymentDate ?: "").startsWith(prefix)
     }.sumOf { it.paymentAmount }
+
+    // standalone payments (prepayment, package, other) this month
+    val otherSum = payments.filter { it.date.startsWith(prefix) }.sumOf { it.amount }
 
     // debt: done sessions with payment, no fact yet
     val debt = sessions.filter {
@@ -104,6 +109,8 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
             Stat("Отчислено (факт)", factSum)
             Stat("Остаток (не отчислено)", debt.sumOf { it.plan(methods) })
             Stat("Оплаты за консультации", consultSum)
+            Stat("Прочие оплаты", otherSum)
+            Stat("Всего получено", paidSum + consultSum + otherSum)
 
             SectionTitle("Не отчислено (${debt.size})")
             if (debt.isEmpty()) Text("Все отчислено ✓", color = MaterialTheme.colorScheme.primary)
