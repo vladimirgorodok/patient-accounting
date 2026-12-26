@@ -1,0 +1,71 @@
+# Patient accounting — spec
+
+BaaS: Firebase (Auth Email/Password, Firestore, Storage). Single user, single account.
+Offline: Firestore persistence on (Android default, web enableIndexedDbPersistence).
+
+## Firestore schema
+
+```
+patients/{id}
+  lastName, firstName, middleName : string
+  dob : "YYYY-MM-DD"
+  address : string
+  methodIds : string[]          // multi-select of methods/{id}
+  createdAt : timestamp
+patients/{id}/photos/{id}
+  url : string, sort : number, createdAt : timestamp
+patients/{id}/requests/{id}     // patient's requests (history)
+  requestId : string            // ref into requests/ dictionary
+  date : "YYYY-MM-DD"
+  comment : string
+requests/{id}                   // dictionary of request types
+  title : string
+methods/{id}                    // dictionary of work methods
+  title : string
+  deductionRate : number        // percent, default 50
+sessions/{id}
+  patientId : string
+  type : "session" | "consultation"
+  datetime : Timestamp
+  durationMin : number
+  methodId : string             // required when type == "session"
+  status : "planned" | "done" | "canceled"
+  paymentAmount : number        // 0 = not paid
+  paymentDate : "YYYY-MM-DD" | null
+  deductionActual : number | null   // filled when money transferred out
+  deductionPaidAt : "YYYY-MM-DD" | null
+  comment : string
+```
+
+Deduction plan is NEVER stored: `plan = paymentAmount * method.deductionRate / 100`,
+only for `type == "session"` (consultations have no deduction).
+
+Report (per month M):
+- Plan: sum of plan over sessions `type=session, status=done, paymentDate in M`.
+- Fact: sum of deductionActual where `deductionPaidAt in M`.
+- Debt: sessions `type=session, status=done, deductionActual == null` (list).
+
+## Security rules (both Firestore and Storage)
+
+```
+allow read, write: if request.auth != null;
+```
+
+## Screens (same for Android and web)
+
+1. Login — email/password.
+2. Patients — list + search (name) + add.
+3. Patient detail — photo gallery (add from storage, tap = fullscreen swipe pager),
+   edit name/dob/address, requests (dropdown of requests/ dict + date + comment),
+   methods multi-select, session history (upcoming + past).
+4. Calendar — month grid, marks for sessions/consultations, day list, tap = session edit, add.
+5. Session edit — type, date/time, duration, method (session only), status,
+   payment amount/date, plan (auto, shown read-only), deductionActual + deductionPaidAt.
+6. Dictionaries — requests CRUD; methods CRUD (title + deductionRate).
+7. Report — month picker; plan / fact / debt stats; unpaid list → jumps to session.
+
+## Firebase config placeholders
+
+- Android: `android/app/google-services.json` (user drops it in).
+- Web: `web/src/firebase.js` exports config object — placeholder until user pastes it.
+- Package name: `com.mypractice.patients`.
