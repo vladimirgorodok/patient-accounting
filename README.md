@@ -41,34 +41,25 @@ service firebase.storage {
 
 ## Android
 
-1. Положить реальный `google-services.json` в `android/app/` (сейчас лежит заглушка — заменить).
-2. Открыть папку `android/` в Android Studio → дать Gradle синхронизироваться.
-3. Run на телефоне/эмуляторе.
-4. Release-APK: `./gradlew assembleRelease` (первый раз нужен keystore — см. ниже).
+Исходники уже подписаны: `android/release.jks` (пароль `patients123`, alias `patients`).
 
-### Подпись release
+**Сборка через GitHub Actions (основной путь):**
+1. Создать приватный репозиторий на GitHub, закоммитить проект, запушить.
+2. Вкладка **Actions** → workflow «Android APK» запустится сам → вверху **Artifacts** → `patients-apk` → скачиваете `.apk`.
+3. Версия для установки: поставьте тег — APK прикрепится к Releases:
+```bash
+git tag v1.0 && git push origin v1.0
+```
+4. Обновление приложения: тот же тег `v1.1`, скачать новый APK поверх старого (подпись та же, установится поверх).
 
+**Локальная сборка (если есть Android Studio / JDK + SDK):**
+```bash
+cd android && ./gradlew assembleRelease   # подписанный
+cd android && ./gradlew assembleDebug     # для отладки
 ```
-keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias patients
-```
-В `android/app/build.gradle.kts` добавить:
-```kotlin
-signingConfigs {
-    create("release") {
-        storeFile = file("../../release.jks")
-        storePassword = System.getenv("KS_PASS") ?: ""
-        keyAlias = "patients"
-        keyPassword = System.getenv("KS_PASS") ?: ""
-    }
-}
-buildTypes {
-    release {
-        signingConfig = signingConfigs.getByName("release")
-        // ...
-    }
-}
-```
-`./gradlew assembleRelease` → `android/app/build/outputs/apk/release/app-release.apk`.
+`google-services.json` сейчас заглушка — заменить на реальный из консоли Firebase, иначе приложение не подключится к базе.
+
+⚠️ **Репозиторий обязан быть приватным**: в нём лежат keystore и пароль подписи, а также `google-services.json` и `firebaseConfig` (они публичные по дизайну Firebase, но keystore — нет). Если репозиторий когда-нибудь станет публичным — срочно перенесите подпись в секреты (env vars в `build.gradle.kts`).
 
 ## Веб
 
@@ -76,16 +67,14 @@ buildTypes {
 cd web
 npm install
 npm run build        # проверка, сборка в web/dist
+npm run dev          # локально в браузере
 ```
-1. Вставить реальный `firebaseConfig` в `web/src/firebase.js` (сейчас заглушки).
-2. Дев-сервер: `npm run dev`.
-3. Публикация: `npm run build` → залить `web/dist` на Firebase Hosting:
-```bash
-npm i -g firebase-tools
-firebase login
-firebase init hosting   # public dir: dist, SPA: yes
-firebase deploy
-```
+1. Вставить реальный `firebaseConfig` в `web/src/firebase.js` (сейчас заглушки `PASTE_ME`), закоммитить.
+2. Репозиторий → **Settings → Pages → Source: GitHub Actions** (один раз).
+3. Запушить → workflow «Web (GitHub Pages)» соберёт и опубликует.
+4. Сайт: `https://<ваш-логин>.github.io/<имя-репозитория>/`
+
+Firebase Auth: домен сайта указывать не обязательно (вход по email/паролю работает с любого), но в Authentication → Settings → Authorized domains добавьте ваш `*.github.io` — пригодится для писем со сбросом пароля.
 
 ## Экраны
 
