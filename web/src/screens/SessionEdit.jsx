@@ -6,6 +6,7 @@ import {
   saveSession,
 } from '../db.js';
 import { planForSession, fmtMoney } from '../calc.js';
+import { DateField, DateTimeField } from '../fields.jsx';
 import { toLocalInput } from '../util.js';
 
 const DEFAULTS = {
@@ -46,7 +47,8 @@ export default function SessionEdit({
 
   useEffect(() => {
     if (!sessionId) {
-      const d = new Date(initialDate ? `${initialDate}T09:00` : Date.now());
+      const base = initialDate ? new Date(`${initialDate}T09:00`) : new Date();
+      const d = Number.isNaN(base.getTime()) ? new Date() : base;
       setForm((f) => ({
         ...f,
         patientId: patientId || '',
@@ -57,7 +59,7 @@ export default function SessionEdit({
     }
     getSession(sessionId)
       .then((s) => {
-        if (!s) throw new Error('Сеанс не найден');
+        if (!s) throw new Error('Запись не найдена');
         setForm({
           patientId: s.patientId || '',
           type: s.type || 'session',
@@ -65,10 +67,12 @@ export default function SessionEdit({
           durationMin: s.durationMin ?? 60,
           methodId: s.methodId || '',
           status: s.status || 'planned',
-          paymentAmount: s.paymentAmount || 0,
+          paymentAmount: Math.round(Number(s.paymentAmount) || 0),
           paymentDate: s.paymentDate || '',
           deductionActual:
-            s.deductionActual == null ? '' : s.deductionActual,
+            s.deductionActual == null
+              ? ''
+              : Math.round(Number(s.deductionActual) || 0),
           deductionPaidAt: s.deductionPaidAt || '',
           comment: s.comment || '',
         });
@@ -88,21 +92,38 @@ export default function SessionEdit({
       setError('Для сеанса укажите метод');
       return;
     }
+    if (!form.datetime) {
+      setError('Укажите дату и время');
+      return;
+    }
     try {
       await saveSession(sessionId || null, {
         patientId: form.patientId,
         type: form.type,
         datetime: new Date(form.datetime),
-        durationMin: Number(form.durationMin) || 0,
+        durationMin: Math.round(Number(form.durationMin) || 0),
         methodId: isSession ? form.methodId : '',
         status: form.status,
-        paymentAmount: Number(form.paymentAmount) || 0,
+        paymentAmount: Math.round(Number(form.paymentAmount) || 0),
         paymentDate: form.paymentDate || null,
         deductionActual:
-          form.deductionActual === '' ? null : Number(form.deductionActual),
+          form.deductionActual === ''
+            ? null
+            : Math.round(Number(form.deductionActual) || 0),
         deductionPaidAt: form.deductionPaidAt || null,
         comment: form.comment || '',
       });
+      back();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function remove() {
+    if (!confirm('Удалить запись?')) return;
+    try {
+      const { deleteSession } = await import('../db.js');
+      await deleteSession(sessionId);
       back();
     } catch (err) {
       setError(err.message);
@@ -118,8 +139,13 @@ export default function SessionEdit({
           ← Назад
         </button>
         <h2 className="title">
-          {sessionId ? 'Сеанс' : 'Новый сеанс'}
+          {sessionId ? 'Запись' : 'Новая запись'}
         </h2>
+        {sessionId && (
+          <button type="button" className="btn ghost danger" onClick={remove}>
+            Удалить
+          </button>
+        )}
       </div>
       {error && <p className="error">{error}</p>}
 
@@ -157,11 +183,9 @@ export default function SessionEdit({
 
         <label className="field">
           Дата и время
-          <input
-            className="input"
-            type="datetime-local"
+          <DateTimeField
             value={form.datetime}
-            onChange={(e) => set({ datetime: e.target.value })}
+            onChange={(v) => set({ datetime: v })}
             required
           />
         </label>
@@ -172,6 +196,7 @@ export default function SessionEdit({
             className="input"
             type="number"
             min="0"
+            step="1"
             value={form.durationMin}
             onChange={(e) => set({ durationMin: e.target.value })}
           />
@@ -189,7 +214,7 @@ export default function SessionEdit({
               <option value="">— выбрать —</option>
               {methods.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.title} ({m.deductionRate ?? 50}%)
+                  {m.title} ({Math.round(m.deductionRate ?? 50)}%)
                 </option>
               ))}
             </select>
@@ -210,12 +235,12 @@ export default function SessionEdit({
         </label>
 
         <label className="field">
-          Сумма оплаты
+          Сумма оплаты, ₽
           <input
             className="input"
             type="number"
             min="0"
-            step="0.01"
+            step="1"
             value={form.paymentAmount}
             onChange={(e) => set({ paymentAmount: e.target.value })}
           />
@@ -223,46 +248,48 @@ export default function SessionEdit({
 
         <label className="field">
           Дата оплаты
-          <input
-            className="input"
-            type="date"
+          <DateField
             value={form.paymentDate}
-            onChange={(e) => set({ paymentDate: e.target.value })}
+            onChange={(v) => set({ paymentDate: v })}
           />
         </label>
 
-        <label className="field">
-          К отчислению (план)
-          <input
-            className="input"
-            value={isSession ? fmtMoney(plan) : '—'}
-            readOnly
-            tabIndex={-1}
-          />
-        </label>
+        {isSession && (
+          <label className="field">
+            К отчислению (план)
+            <input
+              className="input"
+              value={`${fmtMoney(plan)} ₽`}
+              readOnly
+              tabIndex={-1}
+            />
+          </label>
+        )}
 
-        <label className="field">
-          Фактическое отчисление
-          <input
-            className="input"
-            type="number"
-            min="0"
-            step="0.01"
-            value={form.deductionActual}
-            onChange={(e) => set({ deductionActual: e.target.value })}
-            placeholder="пусто = не перечислено"
-          />
-        </label>
+        {isSession && (
+          <label className="field">
+            Фактическое отчисление, ₽
+            <input
+              className="input"
+              type="number"
+              min="0"
+              step="1"
+              value={form.deductionActual}
+              onChange={(e) => set({ deductionActual: e.target.value })}
+              placeholder="пусто = не перечислено"
+            />
+          </label>
+        )}
 
-        <label className="field">
-          Дата перечисления
-          <input
-            className="input"
-            type="date"
-            value={form.deductionPaidAt}
-            onChange={(e) => set({ deductionPaidAt: e.target.value })}
-          />
-        </label>
+        {isSession && (
+          <label className="field">
+            Дата перечисления
+            <DateField
+              value={form.deductionPaidAt}
+              onChange={(v) => set({ deductionPaidAt: v })}
+            />
+          </label>
+        )}
       </div>
 
       <label className="field">

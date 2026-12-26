@@ -11,7 +11,10 @@ import {
 export default function Dictionaries() {
   const [tab, setTab] = useState('methods');
   return (
-    <div>
+    <div className="content">
+      <div className="toolbar">
+        <h2 className="title">Справочники</h2>
+      </div>
       <div className="segmented">
         <button
           className={tab === 'methods' ? 'tab active' : 'tab'}
@@ -78,6 +81,18 @@ function Requests() {
           required
         />
         <button className="btn primary">{editing ? 'Изменить' : 'Добавить'}</button>
+        {editing && (
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              setEditing(null);
+              setTitle('');
+            }}
+          >
+            Отмена
+          </button>
+        )}
       </form>
       <ul className="list">
         {items.map((r) => (
@@ -94,7 +109,7 @@ function Requests() {
                 Изменить
               </button>
               <button
-                className="btn ghost small"
+                className="btn ghost small danger"
                 onClick={() => remove(r.id)}
               >
                 Удалить
@@ -126,7 +141,7 @@ function Methods() {
     try {
       await saveMethod(editing || null, {
         title: title.trim(),
-        deductionRate: Number(rate),
+        deductionRate: Math.round(Number(rate) || 0),
       });
       setTitle('');
       setRate(50);
@@ -164,31 +179,45 @@ function Methods() {
           type="number"
           min="0"
           max="100"
+          step="1"
           title="Ставка отчисления, %"
           value={rate}
           onChange={(e) => setRate(e.target.value)}
         />
         <span className="muted">%</span>
         <button className="btn primary">{editing ? 'Изменить' : 'Добавить'}</button>
+        {editing && (
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              setEditing(null);
+              setTitle('');
+              setRate(50);
+            }}
+          >
+            Отмена
+          </button>
+        )}
       </form>
       <ul className="list">
         {items.map((m) => (
           <li key={m.id} className="li-row">
             <span>{m.title}</span>
-            <span className="muted">{m.deductionRate ?? 50}%</span>
+            <span className="badge">{Math.round(m.deductionRate ?? 50)}%</span>
             <span>
               <button
                 className="btn ghost small"
                 onClick={() => {
                   setEditing(m.id);
                   setTitle(m.title);
-                  setRate(m.deductionRate ?? 50);
+                  setRate(Math.round(m.deductionRate ?? 50));
                 }}
               >
                 Изменить
               </button>
               <button
-                className="btn ghost small"
+                className="btn ghost small danger"
                 onClick={() => remove(m.id)}
               >
                 Удалить

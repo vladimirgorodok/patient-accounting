@@ -5,14 +5,12 @@ export function planForSession(session, methodsById) {
   if (!session || session.type !== 'session') return 0;
   const method = methodsById?.[session.methodId];
   const rate = Number(method?.deductionRate ?? 50) / 100;
-  return (Number(session.paymentAmount) || 0) * rate;
+  return Math.round((Number(session.paymentAmount) || 0) * rate);
 }
 
+/** Whole rubles, no decimals: 1500 → "1 500". */
 export function fmtMoney(n) {
-  return (Number(n) || 0).toLocaleString('ru-RU', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  return Math.round(Number(n) || 0).toLocaleString('ru-RU');
 }
 
 function inMonth(dateStr, month) {
@@ -36,7 +34,7 @@ export function monthStats(sessions, methodsById, month) {
       debt.push(s);
     }
     if (inMonth(s.deductionPaidAt, month)) {
-      fact += Number(s.deductionActual) || 0;
+      fact += Math.round(Number(s.deductionActual) || 0);
     }
   }
   return { plan, fact, debt };

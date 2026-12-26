@@ -12,7 +12,8 @@ import {
   listSessionsByPatient,
   savePatient,
 } from '../db.js';
-import { fmtDateTime, todayISO } from '../util.js';
+import { fmtDate, fmtDateTime, todayISO } from '../util.js';
+import { DateField } from '../fields.jsx';
 
 export default function PatientDetail({ id, navigate, back }) {
   const [patient, setPatient] = useState(null);
@@ -107,8 +108,10 @@ export default function PatientDetail({ id, navigate, back }) {
       await addPhoto(id, { url, sort: (photos.at(-1)?.sort || 0) + 1 });
       const ph = await listPhotos(id);
       setPhotos(ph);
-    } catch {
-      setError('Фото временно недоступны (Storage не подключён)');
+    } catch (err) {
+      setError(
+        'Не удалось загрузить фото: ' + (err?.message || 'Storage не подключён')
+      );
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -185,7 +188,8 @@ export default function PatientDetail({ id, navigate, back }) {
             />
           ))}
           <label className="thumb add">
-            {uploading ? '…' : '+ Фото'}
+            <b>{uploading ? '…' : '+'}</b>
+            {uploading ? 'Загрузка' : 'Фото'}
             <input
               ref={fileRef}
               type="file"
@@ -228,11 +232,9 @@ export default function PatientDetail({ id, navigate, back }) {
           </label>
           <label className="field">
             Дата рождения
-            <input
-              className="input"
-              type="date"
+            <DateField
               value={patient.dob || ''}
-              onChange={(e) => setPatient({ ...patient, dob: e.target.value })}
+              onChange={(v) => setPatient({ ...patient, dob: v })}
             />
           </label>
         </div>
@@ -263,11 +265,9 @@ export default function PatientDetail({ id, navigate, back }) {
               </option>
             ))}
           </select>
-          <input
-            className="input"
-            type="date"
+          <DateField
             value={reqForm.date}
-            onChange={(e) => setReqForm({ ...reqForm, date: e.target.value })}
+            onChange={(v) => setReqForm({ ...reqForm, date: v })}
           />
           <input
             className="input grow"
@@ -281,7 +281,7 @@ export default function PatientDetail({ id, navigate, back }) {
           {patientRequests.map((pr) => (
             <li key={pr.id} className="li-row">
               <span>{requests.find((r) => r.id === pr.requestId)?.title || '—'}</span>
-              <span className="muted">{pr.date}</span>
+              <span className="muted">{fmtDate(pr.date)}</span>
               <span className="muted">{pr.comment}</span>
             </li>
           ))}

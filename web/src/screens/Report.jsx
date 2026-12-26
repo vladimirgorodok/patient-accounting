@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { listAllSessions, listMethods, listPatients } from '../db.js';
 import { fmtMoney, monthStats, planForSession } from '../calc.js';
-import { fmtDateTime, monthLabel } from '../util.js';
+import { fmtDateTime, monthLabel, shiftMonth } from '../util.js';
 
 export default function Report({ navigate }) {
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
   const [sessions, setSessions] = useState([]);
   const [methods, setMethods] = useState([]);
   const [patients, setPatients] = useState([]);
@@ -28,63 +31,82 @@ export default function Report({ navigate }) {
     ])
   );
   const { plan, fact, debt } = monthStats(sessions, methodsById, month);
+  const debtSum = debt.reduce(
+    (a, s) => a + planForSession(s, methodsById),
+    0
+  );
 
   return (
-    <div>
+    <div className="content">
       <div className="toolbar">
         <h2 className="title">Отчёт</h2>
-        <label className="field inline">
-          Месяц
-          <input
-            className="input"
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-          />
-        </label>
+        <div className="cal-top">
+          <button
+            className="icon-btn"
+            aria-label="Предыдущий месяц"
+            onClick={() => setMonth(shiftMonth(month, -1))}
+          >
+            ←
+          </button>
+          <span className="cal-month">{monthLabel(month)}</span>
+          <button
+            className="icon-btn"
+            aria-label="Следующий месяц"
+            onClick={() => setMonth(shiftMonth(month, 1))}
+          >
+            →
+          </button>
+        </div>
       </div>
       {error && <p className="error">{error}</p>}
 
       <div className="stats">
         <div className="stat">
-          <span className="stat-label">План</span>
-          <span className="stat-value">{fmtMoney(plan)}</span>
+          <span className="stat-label">План отчислений</span>
+          <span className="stat-value">{fmtMoney(plan)} ₽</span>
         </div>
         <div className="stat">
-          <span className="stat-label">Факт</span>
-          <span className="stat-value">{fmtMoney(fact)}</span>
+          <span className="stat-label">Факт отчислений</span>
+          <span className="stat-value">{fmtMoney(fact)} ₽</span>
         </div>
-        <div className="stat">
+        <div className="stat danger">
           <span className="stat-label">Долг (не отчислено)</span>
-          <span className="stat-value">
-            {fmtMoney(debt.reduce((a, s) => a + planForSession(s, methodsById), 0))}
-          </span>
+          <span className="stat-value">{fmtMoney(debtSum)} ₽</span>
         </div>
       </div>
-      <p className="muted">{monthLabel(month)}</p>
 
       <section className="card">
         <h3>Неперечисленные отчисления ({debt.length})</h3>
-        <ul className="list">
-          {debt.map((s) => (
-            <li key={s.id}>
-              <button
-                className="row-btn"
-                onClick={() => navigate('session', { sessionId: s.id })}
-              >
-                <span className="row-title">
-                  {names[s.patientId] || '—'} · {fmtDateTime(s.datetime)} ·{' '}
-                  {methodsById[s.methodId]?.title || '—'}
-                </span>
-                <span className="muted">
-                  оплата {fmtMoney(s.paymentAmount)} · план{' '}
-                  {fmtMoney(planForSession(s, methodsById))}
-                </span>
-              </button>
-            </li>
-          ))}
-          {debt.length === 0 && <li className="muted">Нет</li>}
-        </ul>
+        {debt.length > 0 ? (
+          <ul className="list">
+            {debt.map((s) => (
+              <li key={s.id}>
+                <button
+                  className="row-btn"
+                  onClick={() => navigate('session', { sessionId: s.id })}
+                >
+                  <span className="row-title">
+                    {names[s.patientId] || '—'}
+                    <br />
+                    <span className="row-sub">
+                      {fmtDateTime(s.datetime)} ·{' '}
+                      {methodsById[s.methodId]?.title || '—'}
+                    </span>
+                  </span>
+                  <span className="row-sub">
+                    оплата {fmtMoney(s.paymentAmount)} ₽ · план{' '}
+                    {fmtMoney(planForSession(s, methodsById))} ₽
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="empty">
+            <strong>Всё отчислено</strong>
+            <span>Задолженностей нет</span>
+          </div>
+        )}
       </section>
     </div>
   );

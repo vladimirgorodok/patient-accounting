@@ -184,6 +184,10 @@ export async function getSession(id) {
   return row ? toSession(row) : null;
 }
 
+export async function deleteSession(id) {
+  await remove(id);
+}
+
 export async function saveSession(id, data) {
   const payload = { ...data };
   if (payload.datetime instanceof Date) {

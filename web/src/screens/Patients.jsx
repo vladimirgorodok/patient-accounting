@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { listPatients, savePatient } from '../db.js';
+import { DateField } from '../fields.jsx';
+import { fmtDate } from '../util.js';
 
 export default function Patients({ navigate }) {
   const [patients, setPatients] = useState([]);
@@ -7,10 +9,14 @@ export default function Patients({ navigate }) {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState(emptyForm());
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
   function load() {
     listPatients()
-      .then(setPatients)
+      .then((list) => {
+        setPatients(list);
+        setLoaded(true);
+      })
       .catch((e) => setError(e.message));
   }
   useEffect(load, []);
@@ -35,9 +41,14 @@ export default function Patients({ navigate }) {
     }
   }
 
+  function set(patch) {
+    setForm((f) => ({ ...f, ...patch }));
+  }
+
   return (
-    <div>
+    <div className="content">
       <div className="toolbar">
+        <h2 className="title">Пациенты</h2>
         <input
           className="input search"
           placeholder="Поиск по ФИО"
@@ -45,7 +56,7 @@ export default function Patients({ navigate }) {
           onChange={(e) => setSearch(e.target.value)}
         />
         <button className="btn primary" onClick={() => setAdding(!adding)}>
-          {adding ? 'Отмена' : 'Добавить пациента'}
+          {adding ? 'Отмена' : '+ Добавить пациента'}
         </button>
       </div>
 
@@ -53,6 +64,7 @@ export default function Patients({ navigate }) {
 
       {adding && (
         <form className="card" onSubmit={add}>
+          <h3>Новый пациент</h3>
           <div className="grid2">
             <label className="field">
               Фамилия
@@ -82,11 +94,9 @@ export default function Patients({ navigate }) {
             </label>
             <label className="field">
               Дата рождения
-              <input
-                className="input"
-                type="date"
+              <DateField
                 value={form.dob}
-                onChange={(e) => set({ dob: e.target.value })}
+                onChange={(v) => set({ dob: v })}
               />
             </label>
           </div>
@@ -98,36 +108,44 @@ export default function Patients({ navigate }) {
               onChange={(e) => set({ address: e.target.value })}
             />
           </label>
-          <button className="btn primary">Сохранить</button>
+          <div>
+            <button className="btn primary">Сохранить</button>
+          </div>
         </form>
       )}
 
-      <ul className="list">
-        {shown.map((p) => (
-          <li key={p.id}>
-            <button
-              className="row-btn"
-              onClick={() => navigate('patient', { id: p.id })}
-            >
-              <span className="row-title">
-                {[p.lastName, p.firstName, p.middleName]
-                  .filter(Boolean)
-                  .join(' ')}
-              </span>
-              <span className="muted">{p.dob || ''}</span>
-            </button>
-          </li>
-        ))}
-        {shown.length === 0 && (
-          <li className="muted">Пациенты не найдены</li>
+      <div className="card">
+        {shown.length > 0 ? (
+          <ul className="list">
+            {shown.map((p) => (
+              <li key={p.id}>
+                <button
+                  className="row-btn"
+                  onClick={() => navigate('patient', { id: p.id })}
+                >
+                  <span className="row-title">
+                    {[p.lastName, p.firstName, p.middleName]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </span>
+                  <span className="muted">{fmtDate(p.dob)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="empty">
+            <strong>{loaded ? 'Пациенты не найдены' : 'Загрузка…'}</strong>
+            <span>
+              {loaded && patients.length === 0
+                ? 'Нажмите «Добавить пациента», чтобы начать'
+                : 'Измените строку поиска'}
+            </span>
+          </div>
         )}
-      </ul>
+      </div>
     </div>
   );
-
-  function set(patch) {
-    setForm((f) => ({ ...f, ...patch }));
-  }
 }
 
 function emptyForm() {
