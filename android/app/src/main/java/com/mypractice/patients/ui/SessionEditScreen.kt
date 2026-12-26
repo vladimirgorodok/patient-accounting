@@ -110,12 +110,12 @@ fun SessionEditScreen(
         },
     ) { pad ->
         Column(
-            Modifier
+            modifier = Modifier
                 .padding(pad)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-                .verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             patient?.let {
                 Text(

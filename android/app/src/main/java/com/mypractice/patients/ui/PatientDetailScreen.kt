@@ -65,6 +65,7 @@ import com.mypractice.patients.data.parseSession
 import com.mypractice.patients.data.useDoc
 import com.mypractice.patients.data.useList
 import com.mypractice.patients.data.Method
+import com.mypractice.patients.data.parseMethod
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,8 +103,8 @@ fun PatientDetailScreen(
         val bytes = context.contentResolver.openInputStream(uri)?.readBytes() ?: return@rememberLauncherForActivityResult
         val name = "${System.currentTimeMillis()}.jpg"
         val ref = FirebaseStorage.getInstance().reference.child("photos/$patientId/$name")
-        ref.putBytes(bytes).addOnSuccessListener { task ->
-            task.metadata?.storage?.downloadUrl?.addOnSuccessListener { url ->
+        ref.putBytes(bytes).addOnSuccessListener {
+            ref.downloadUrl.addOnSuccessListener { url ->
                 Db.set(
                     "patients/$patientId/photos/${Db.newId("patients/$patientId/photos")}",
                     mapOf(
