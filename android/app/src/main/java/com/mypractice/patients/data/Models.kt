@@ -1,9 +1,94 @@
 package com.mypractice.patients.data
 
+import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// ---- UI formatting: dates as ДД.ММ.ГГГГ, money as whole rubles ----
+
+/** "YYYY-MM-DD" (or any ISO datetime) → "ДД.ММ.ГГГГ" */
+fun fmtDateRu(iso: String?): String {
+    if (iso.isNullOrBlank()) return ""
+    val s = iso.trim()
+    if (Regex("""^\d{2}\.\d{2}\.\d{4}$""").matches(s)) return s
+    val m = Regex("""^(\d{4})-(\d{2})-(\d{2})""").find(s) ?: return s
+    return "${m.groupValues[3]}.${m.groupValues[2]}.${m.groupValues[1]}"
+}
+
+/** "ДД.ММ.ГГГГ" → "YYYY-MM-DD" (empty string when invalid) */
+fun parseDateRu(text: String): String {
+    val s = text.trim()
+    val m = Regex("""^(\d{2})\.(\d{2})\.(\d{4})$""").find(s)
+    if (m != null) {
+        val dd = m.groupValues[1].toInt()
+        val mm = m.groupValues[2].toInt()
+        val yyyy = m.groupValues[3].toInt()
+        return try {
+            LocalDate.of(yyyy, mm, dd)
+            "$yyyy-${m.groupValues[2]}-${m.groupValues[1]}"
+        } catch (_: Exception) {
+            ""
+        }
+    }
+    if (Regex("""^\d{4}-\d{2}-\d{2}$""").matches(s)) return s
+    return ""
+}
+
+fun maskDateRu(raw: String): String {
+    val digits = raw.filter { it.isDigit() }.take(8)
+    val sb = StringBuilder()
+    for ((i, ch) in digits.withIndex()) {
+        if (i == 2 || i == 4) sb.append('.')
+        sb.append(ch)
+    }
+    return sb.toString()
+}
+
+/** epoch millis → "ДД.ММ.ГГГГ ЧЧ:ММ" */
+fun fmtDateTimeRu(millis: Long): String =
+    DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+        .format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+
+fun maskDateTimeRu(raw: String): String {
+    val digits = raw.filter { it.isDigit() }.take(12)
+    val date = maskDateRu(digits.take(8))
+    if (digits.length <= 8) return date
+    var out = date + " " + digits.substring(8, minOf(10, digits.length))
+    if (digits.length > 10) out += ":" + digits.substring(10, 12)
+    return out
+}
+
+/** "ДД.ММ.ГГГГ ЧЧ:ММ" (legacy "YYYY-MM-DD HH:mm" also accepted) → epoch millis */
+fun parseDateTimeRu(text: String, fallback: Long = System.currentTimeMillis()): Long {
+    val s = text.trim()
+    val m = Regex("""^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})$""").find(s)
+    if (m != null) {
+        return try {
+            LocalDateTime.of(
+                m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt(),
+                m.groupValues[4].toInt(), m.groupValues[5].toInt(),
+            ).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+    return try {
+        LocalDateTime.parse(s, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    } catch (_: Exception) {
+        fallback
+    }
+}
+
+private val MONEY_FORMAT: NumberFormat =
+    NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru-RU"))
+
+/** Whole rubles with grouping: 1500.0 → "1 500" */
+fun money(v: Double): String = MONEY_FORMAT.format(Math.round(v))
 
 // ponytail: payment lives on the session, one payment per session; split into payments/ collection when partial payouts appear
 
@@ -49,6 +134,7 @@ data class Session(
         else paymentAmount * (methods.find { it.id == methodId }?.deductionRate ?: 50.0) / 100.0
 
     fun dateStr(): String = DATE.format(Instant.ofEpochMilli(datetime).atZone(ZoneId.systemDefault()))
+    fun dateRu(): String = fmtDateRu(dateStr())
     fun timeStr(): String = TIME.format(Instant.ofEpochMilli(datetime).atZone(ZoneId.systemDefault()))
 
     companion object {

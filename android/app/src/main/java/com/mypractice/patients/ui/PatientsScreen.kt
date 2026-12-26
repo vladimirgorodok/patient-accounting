@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -30,11 +32,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.mypractice.patients.data.Db
 import com.mypractice.patients.data.Patient
+import com.mypractice.patients.data.fmtDateRu
+import com.mypractice.patients.data.maskDateRu
+import com.mypractice.patients.data.parseDateRu
 import com.mypractice.patients.data.parsePatient
 import com.mypractice.patients.data.useList
 
@@ -50,6 +58,8 @@ fun PatientsScreen(onOpen: (String) -> Unit) {
     }.sortedBy { it.lastName }
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             FloatingActionButton(onClick = { adding = true }) { Icon(Icons.Default.Add, "Добавить пациента") }
         },
@@ -61,6 +71,7 @@ fun PatientsScreen(onOpen: (String) -> Unit) {
                 label = { Text("Поиск") },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 singleLine = true,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -68,18 +79,24 @@ fun PatientsScreen(onOpen: (String) -> Unit) {
             LazyColumn {
                 items(filtered, key = { it.id }) { p ->
                     Card(
-                        Modifier
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp)
                             .clickable { onOpen(p.id) },
                     ) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(p.fio, style = MaterialTheme.typography.titleMedium)
+                        Column(Modifier.padding(14.dp)) {
+                            Text(p.fio, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             val sub = listOfNotNull(
-                                p.dob.takeIf { it.isNotBlank() }?.let { "Дата рождения: $it" },
+                                p.dob.takeIf { it.isNotBlank() }?.let { "Дата рождения: ${fmtDateRu(it)}" },
                                 p.address.takeIf { it.isNotBlank() },
                             ).joinToString(" · ")
-                            if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall)
+                            if (sub.isNotBlank()) Text(
+                                sub,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -120,13 +137,23 @@ private fun AddPatientDialog(onDismiss: () -> Unit, onSave: (String, String, Str
                 Field("Фамилия", last, { last = it })
                 Field("Имя", first, { first = it })
                 Field("Отчество", middle, { middle = it })
-                Field("Дата рождения (ГГГГ-ММ-ДД)", dob, { dob = it })
+                Field(
+                    "Дата рождения",
+                    dob,
+                    { dob = maskDateRu(it) },
+                    keyboardType = KeyboardType.Number,
+                    placeholder = "ДД.ММ.ГГГГ",
+                )
                 Field("Адрес", address, { address = it })
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { if (last.isNotBlank()) onSave(last.trim(), first.trim(), middle.trim(), dob.trim(), address.trim()) },
+                onClick = {
+                    if (last.isNotBlank()) {
+                        onSave(last.trim(), first.trim(), middle.trim(), parseDateRu(dob), address.trim())
+                    }
+                },
                 enabled = last.isNotBlank(),
             ) { Text("Создать") }
         },

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,7 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.mypractice.patients.data.fmtDateRu
+import com.mypractice.patients.data.money
 import com.mypractice.patients.data.parseMethod
 import com.mypractice.patients.data.parsePatient
 import com.mypractice.patients.data.parseSession
@@ -71,13 +76,14 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
         it.isSession && it.status == "done" && it.paymentAmount > 0 && it.deductionActual == null
     }.sortedByDescending { it.datetime }
 
-    Scaffold { pad ->
+    Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0)) { pad ->
         Column(
             Modifier
                 .padding(pad)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -85,7 +91,11 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Назад") }
-                Text("${MONTHS[month.monthValue - 1]} ${month.year}", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "${MONTHS[month.monthValue - 1]} ${month.year}",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
             }
 
@@ -96,20 +106,22 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
             Stat("Оплаты за консультации", consultSum)
 
             SectionTitle("Не отчислено (${debt.size})")
-            if (debt.isEmpty()) Text("Все отчислено ✓", color = MaterialTheme.colorScheme.secondary)
+            if (debt.isEmpty()) Text("Все отчислено ✓", color = MaterialTheme.colorScheme.primary)
             debt.forEach { s ->
                 val p = patients.find { it.id == s.patientId }
                 Card(
-                    Modifier
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 3.dp)
                         .clickable { onOpenSession(s.id) },
                 ) {
-                    Column(Modifier.padding(10.dp)) {
-                        Text("${p?.fio ?: "пациент?"} · ${s.dateStr()}", style = MaterialTheme.typography.titleSmall)
+                    Column(Modifier.padding(12.dp)) {
+                        Text("${p?.fio ?: "пациент?"} · ${s.dateRu()}", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Оплата ${s.paymentAmount.toInt()} → к отчислению ${"%.2f".format(s.plan(methods))}",
+                            "Оплата ${money(s.paymentAmount)} ₽ → к отчислению ${money(s.plan(methods))} ₽",
                             style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -120,12 +132,12 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
             factSessions.sortedBy { it.deductionPaidAt }.forEach { s ->
                 val p = patients.find { it.id == s.patientId }
                 Text(
-                    "${s.deductionPaidAt} · ${p?.fio ?: "пациент?"} — ${"%.2f".format(s.deductionActual ?: 0.0)}",
+                    "${fmtDateRu(s.deductionPaidAt)} · ${p?.fio ?: "пациент?"} — ${money(s.deductionActual ?: 0.0)} ₽",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onOpenSession(s.id) }
-                        .padding(vertical = 3.dp),
+                        .padding(vertical = 4.dp),
                 )
             }
         }
@@ -134,17 +146,21 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
 
 @Composable
 private fun Stat(label: String, value: Double) {
-    Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Text(label)
+            Text(label, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "%.2f".format(value),
+                "${money(value)} ₽",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )

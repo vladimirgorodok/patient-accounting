@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,9 +39,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mypractice.patients.data.Patient
 import com.mypractice.patients.data.Session
+import com.mypractice.patients.data.fmtDateRu
+import com.mypractice.patients.data.money
 import com.mypractice.patients.data.parsePatient
 import com.mypractice.patients.data.parseSession
 import com.mypractice.patients.data.useList
+import androidx.compose.ui.graphics.Color
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
@@ -64,6 +68,8 @@ fun CalendarScreen(onOpenSession: (String) -> Unit, onAddSession: (String) -> Un
     val byDate: Map<String, List<Session>> = sessions.groupBy { it.dateStr() }
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             FloatingActionButton(onClick = { pickingPatient = true }) { Icon(Icons.Default.Add, "Сеанс") }
         },
@@ -81,7 +87,11 @@ fun CalendarScreen(onOpenSession: (String) -> Unit, onAddSession: (String) -> Un
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Назад") }
-                Text("${MONTHS[month.monthValue - 1]} ${month.year}", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "${MONTHS[month.monthValue - 1]} ${month.year}",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
             }
 
@@ -152,7 +162,7 @@ fun CalendarScreen(onOpenSession: (String) -> Unit, onAddSession: (String) -> Un
                 modifier = Modifier.padding(top = 4.dp),
             )
 
-            SectionTitle("День: $selected")
+            SectionTitle("День: ${fmtDateRu(selected)}")
             val dayList = (byDate[selected] ?: emptyList()).sortedBy { it.datetime }
             if (dayList.isEmpty()) Text("Свободно", style = MaterialTheme.typography.bodySmall)
             dayList.forEach { s ->
@@ -171,8 +181,9 @@ fun CalendarScreen(onOpenSession: (String) -> Unit, onAddSession: (String) -> Un
                         )
                         Text(
                             when (s.status) { "done" -> "проведён"; "canceled" -> "отменён"; else -> "запланирован" } +
-                                (if (s.paymentAmount > 0) " · оплата ${s.paymentAmount.toInt()}" else ""),
+                                (if (s.paymentAmount > 0) " · оплата ${money(s.paymentAmount)} ₽" else ""),
                             style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

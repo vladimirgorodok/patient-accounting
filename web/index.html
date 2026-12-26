@@ -12,6 +12,25 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Практика" />
     <title>Практика — учёт пациентов</title>
+    <script>
+      // Apply the saved theme before first paint (no light flash in dark modes / PWA).
+      try {
+        var t = JSON.parse(localStorage.getItem('praktika-theme-v1') || '{}');
+        var modes = ['system', 'light', 'dark'];
+        var accents = ['teal', 'indigo', 'violet', 'rose', 'amber', 'emerald', 'sky'];
+        var subs = ['clinic', 'warm', 'aurora', 'graphite'];
+        var mode = modes.indexOf(t.mode) >= 0 ? t.mode : 'system';
+        var accent = accents.indexOf(t.accent) >= 0 ? t.accent : 'teal';
+        var sub = subs.indexOf(t.subtheme) >= 0 ? t.subtheme : 'clinic';
+        var dark = mode === 'dark' || (mode === 'system' &&
+          window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var root = document.documentElement;
+        root.dataset.theme = dark ? 'dark' : 'light';
+        root.dataset.accent = accent;
+        root.dataset.subtheme = sub;
+        root.style.colorScheme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

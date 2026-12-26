@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +71,10 @@ import com.mypractice.patients.data.parseSession
 import com.mypractice.patients.data.useDoc
 import com.mypractice.patients.data.useList
 import com.mypractice.patients.data.Method
+import com.mypractice.patients.data.fmtDateRu
+import com.mypractice.patients.data.maskDateRu
+import com.mypractice.patients.data.money
+import com.mypractice.patients.data.parseDateRu
 import com.mypractice.patients.data.parseMethod
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,7 +102,7 @@ fun PatientDetailScreen(
     LaunchedEffect(patient) {
         patient?.let {
             last = it.lastName; first = it.firstName; middle = it.middleName
-            dob = it.dob; address = it.address; saved = false
+            dob = fmtDateRu(it.dob); address = it.address; saved = false
         }
     }
 
@@ -133,6 +138,8 @@ fun PatientDetailScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -186,7 +193,13 @@ fun PatientDetailScreen(
             Field("Фамилия", last, { last = it; saved = false })
             Field("Имя", first, { first = it; saved = false })
             Field("Отчество", middle, { middle = it; saved = false })
-            Field("Дата рождения (ГГГГ-ММ-ДД)", dob, { dob = it; saved = false })
+            Field(
+                "Дата рождения",
+                dob,
+                { dob = maskDateRu(it); saved = false },
+                keyboardType = KeyboardType.Number,
+                placeholder = "ДД.ММ.ГГГГ",
+            )
             Field("Адрес", address, { address = it; saved = false }, singleLine = false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
@@ -195,7 +208,7 @@ fun PatientDetailScreen(
                             "patients/$patientId",
                             mapOf(
                                 "lastName" to last.trim(), "firstName" to first.trim(),
-                                "middleName" to middle.trim(), "dob" to dob.trim(),
+                                "middleName" to middle.trim(), "dob" to parseDateRu(dob),
                                 "address" to address.trim(), "methodIds" to patient!!.methodIds,
                             ),
                         )
@@ -232,8 +245,9 @@ fun PatientDetailScreen(
                     Column(Modifier.weight(1f)) {
                         Text(reqDict.find { it.id == pr.requestId }?.title ?: "—")
                         Text(
-                            listOf(pr.date, pr.comment).filter { it.isNotBlank() }.joinToString(" · "),
+                            listOf(fmtDateRu(pr.date), pr.comment).filter { it.isNotBlank() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconButton(onClick = { Db.delete("patients/$patientId/requests/${pr.id}") }) {
@@ -252,11 +266,12 @@ fun PatientDetailScreen(
                         .clickable { onOpenSession(s.id) },
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("${s.dateStr()} ${s.timeStr()} · ${if (s.isSession) "сеанс" else "консультация"}")
+                        Text("${s.dateRu()} ${s.timeStr()} · ${if (s.isSession) "сеанс" else "консультация"}")
                         Text(
                             when (s.status) { "done" -> "проведён"; "canceled" -> "отменён"; else -> "запланирован" } +
-                                (if (s.paymentAmount > 0) " · оплата ${s.paymentAmount.toInt()}" else ""),
+                                (if (s.paymentAmount > 0) " · оплата ${money(s.paymentAmount)} ₽" else ""),
                             style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -320,14 +335,20 @@ private fun AddRequestForm(patientId: String, reqDict: List<com.mypractice.patie
             )
         }
         Box(Modifier.weight(1f)) {
-            Field("Дата", date, { date = it }, keyboardType = KeyboardType.Number)
+            Field(
+                "Дата",
+                date,
+                { date = maskDateRu(it) },
+                keyboardType = KeyboardType.Number,
+                placeholder = "ДД.ММ.ГГГГ",
+            )
         }
         TextButton(
             onClick = {
                 if (requestId.isBlank()) return@TextButton
                 Db.set(
                     "patients/$patientId/requests/${Db.newId("patients/$patientId/requests")}",
-                    mapOf("requestId" to requestId, "date" to date.trim(), "comment" to comment.trim()),
+                    mapOf("requestId" to requestId, "date" to parseDateRu(date), "comment" to comment.trim()),
                 )
                 requestId = ""; date = ""; comment = ""
             },

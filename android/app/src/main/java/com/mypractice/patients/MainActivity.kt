@@ -3,28 +3,48 @@ package com.mypractice.patients
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.mypractice.patients.data.supabase
 import io.github.jan.supabase.gotrue.SessionStatus
 import io.github.jan.supabase.gotrue.auth
@@ -36,6 +56,8 @@ import com.mypractice.patients.ui.PatientDetailScreen
 import com.mypractice.patients.ui.PatientsScreen
 import com.mypractice.patients.ui.ReportScreen
 import com.mypractice.patients.ui.SessionEditScreen
+import com.mypractice.patients.ui.ThemeDialog
+import kotlinx.coroutines.launch
 
 private sealed interface Screen {
     data object Patients : Screen
@@ -49,6 +71,7 @@ private sealed interface Screen {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             AppTheme {
                 Root()
@@ -57,11 +80,34 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
+private fun BrandMark() {
+    Box(
+        Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary),
+                ),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "П",
+            color = MaterialTheme.colorScheme.onPrimary,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Root() {
     val status by supabase.auth.sessionStatus.collectAsState()
     val user = (status as? SessionStatus.Authenticated)?.session?.user
+    val scope = rememberCoroutineScope()
+    var showTheme by remember { mutableStateOf(false) }
 
     if (status is SessionStatus.LoadingFromStorage) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Загрузка…") }
@@ -82,8 +128,42 @@ private fun Root() {
     )
 
     Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        BrandMark()
+                        Column {
+                            Text(
+                                "Практика",
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "учёт пациентов",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showTheme = true }) {
+                        Icon(Icons.Default.Palette, "Оформление")
+                    }
+                    IconButton(onClick = { scope.launch { supabase.auth.signOut() } }) {
+                        Icon(Icons.Default.Logout, "Выйти")
+                    }
+                },
+            )
+        },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 tabs.forEach { (tab, meta) ->
                     val (label, icon) = meta
                     NavigationBarItem(
@@ -91,6 +171,11 @@ private fun Root() {
                         onClick = { screen = tab },
                         icon = { Icon(icon, label) },
                         label = { Text(label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
                     )
                 }
             }
@@ -125,4 +210,6 @@ private fun Root() {
             is Screen.Report -> ReportScreen(onOpenSession = { screen = Screen.Session(it, "", Screen.Report) })
         }
     }
+
+    if (showTheme) ThemeDialog(onDismiss = { showTheme = false })
 }

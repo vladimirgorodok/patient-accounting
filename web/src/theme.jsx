@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 export const MODES = [
   { id: 'system', label: 'Система' },
@@ -162,14 +163,15 @@ export function ThemeButton() {
       >
         <PaletteIcon />
       </button>
-      {open && (
-        <div className="sheet-overlay" onClick={() => setOpen(false)}>
-          <div
-            className="sheet"
-            role="dialog"
-            aria-label="Оформление"
-            onClick={(e) => e.stopPropagation()}
-          >
+      {open &&
+        createPortal(
+          <div className="sheet-overlay" onClick={() => setOpen(false)}>
+            <div
+              className="sheet"
+              role="dialog"
+              aria-label="Оформление"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="sheet-head">
               <h3>Оформление</h3>
               <button
@@ -247,9 +249,10 @@ export function ThemeButton() {
             <button className="btn ghost small sheet-reset" onClick={theme.reset}>
               Сбросить к стандартной
             </button>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
