@@ -104,8 +104,8 @@ export default function PatientDetail({ id, navigate, back }) {
       await addPhoto(id, { url, sort: (photos.at(-1)?.sort || 0) + 1 });
       const ph = await listPhotos(id);
       setPhotos(ph);
-    } catch (err) {
-      setError(err.message);
+    } catch {
+      setError('Фото временно недоступны (Storage не подключён)');
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';

@@ -1,6 +1,7 @@
 package com.mypractice.patients.ui
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -114,6 +115,8 @@ fun PatientDetailScreen(
                     ),
                 )
             }
+        }.addOnFailureListener {
+            Toast.makeText(context, "Фото временно недоступны (Storage не подключён)", Toast.LENGTH_LONG).show()
         }
     }
 
