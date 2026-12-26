@@ -44,22 +44,22 @@ service firebase.storage {
 Исходники уже подписаны: `android/release.jks` (пароль `patients123`, alias `patients`).
 
 **Сборка через GitHub Actions (основной путь):**
-1. Создать приватный репозиторий на GitHub, закоммитить проект, запушить.
-2. Вкладка **Actions** → workflow «Android APK» запустится сам → вверху **Artifacts** → `patients-apk` → скачиваете `.apk`.
-3. Версия для установки: поставьте тег — APK прикрепится к Releases:
+1. Репозиторий публичный, запушить = CI запустился сам.
+2. Вкладка **Actions** → workflow «Android APK» → вверху **Artifacts** → `patients-apk` → скачиваете `.apk`.
+3. Подпись release-секретами репозитория: `KS_JKS` (keystore, base64), `KS_PASS`, `KS_ALIAS` (Settings → Secrets and variables → Actions). Без секретов CI отдаёт debug-APK — устанавливается, но не обновляется поверх release.
+4. Версия для Releases: тег — APK прикрепится к Release:
 ```bash
 git tag v1.0 && git push origin v1.0
 ```
-4. Обновление приложения: тот же тег `v1.1`, скачать новый APK поверх старого (подпись та же, установится поверх).
 
 **Локальная сборка (если есть Android Studio / JDK + SDK):**
 ```bash
-cd android && ./gradlew assembleRelease   # подписанный
+cd android && ./gradlew assembleRelease   # подписанный, если задан KS_PASS
 cd android && ./gradlew assembleDebug     # для отладки
 ```
 `google-services.json` сейчас заглушка — заменить на реальный из консоли Firebase, иначе приложение не подключится к базе.
 
-⚠️ **Репозиторий обязан быть приватным**: в нём лежат keystore и пароль подписи, а также `google-services.json` и `firebaseConfig` (они публичные по дизайну Firebase, но keystore — нет). Если репозиторий когда-нибудь станет публичным — срочно перенесите подпись в секреты (env vars в `build.gradle.kts`).
+⚠️ **Репозиторий публичный**: keystore в него не входит (лежит только в секретах Actions). `google-services.json` и `firebaseConfig` публичны по дизайну Firebase — базу защищают правила Auth, не ключи. Пароль keystore нигде в репозитории не хранится.
 
 ## Веб
 

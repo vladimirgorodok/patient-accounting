@@ -5,3 +5,5 @@ build/
 local.properties
 *.iml
 .idea/
+# signing material — lives in GitHub Actions secrets only
+android/release.jks

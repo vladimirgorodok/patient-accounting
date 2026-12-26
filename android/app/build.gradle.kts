@@ -17,12 +17,16 @@ android {
         versionName = "1.0"
     }
 
+    // Signing only when CI provides KS_PASS (repo secret); local builds stay unsigned.
+    val ksPass = System.getenv("KS_PASS") ?: ""
     signingConfigs {
-        create("release") {
-            storeFile = rootProject.file("release.jks")
-            storePassword = "patients123"
-            keyAlias = "patients"
-            keyPassword = "patients123"
+        if (ksPass.isNotBlank()) {
+            create("release") {
+                storeFile = rootProject.file("release.jks")
+                storePassword = ksPass
+                keyAlias = System.getenv("KS_ALIAS") ?: "patients"
+                keyPassword = ksPass
+            }
         }
     }
 
@@ -30,9 +34,7 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // SECURITY: keystore + passwords live in this file — keep the repo PRIVATE.
-            // Move to env vars (System.getenv) if the repo ever goes public.
-            signingConfig = signingConfigs.getByName("release")
+            if (ksPass.isNotBlank()) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
