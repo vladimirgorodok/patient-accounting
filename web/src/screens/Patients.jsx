@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { listPatients, savePatient } from '../db.js';
+import { usePoll } from '../usePoll.js';
 import { DateField } from '../fields.jsx';
 import { fmtDate } from '../util.js';
 
@@ -20,6 +21,14 @@ export default function Patients({ navigate }) {
       .catch((e) => setError(e.message));
   }
   useEffect(load, []);
+  usePoll(() => {
+    listPatients()
+      .then((list) => {
+        setPatients(list);
+        setLoaded(true);
+      })
+      .catch(() => {});
+  }, 5000);
 
   const q = search.trim().toLowerCase();
   const shown = patients.filter((p) =>

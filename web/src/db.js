@@ -146,9 +146,12 @@ export async function deleteMethod(id) {
 
 // ---- sessions (datetime stored as epoch millis, returned as Date) ----
 function toSession(row) {
-  const s = toRow(row);
-  const d = Number(s.datetime);
-  return { ...s, datetime: Number.isFinite(d) ? new Date(d) : s.datetime };
+  // Callers pass already-flattened rows (listKind/getById apply toRow once).
+  const d = Number(row.datetime);
+  return {
+    ...row,
+    datetime: Number.isFinite(d) ? new Date(d) : row.datetime,
+  };
 }
 
 async function listAllSessionsRaw() {

@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient.js';
 import {
   addPatientRequest,
   addPhoto,
+  deleteSession,
   getPatient,
   listMethods,
   listPatientRequests,
@@ -12,6 +13,8 @@ import {
   listSessionsByPatient,
   savePatient,
 } from '../db.js';
+import { usePoll } from '../usePoll.js';
+import { TrashIcon } from '../icons.jsx';
 import { fmtDate, fmtDateTime, todayISO } from '../util.js';
 import { DateField } from '../fields.jsx';
 
@@ -66,6 +69,24 @@ export default function PatientDetail({ id, navigate, back }) {
   }
 
   useEffect(loadAll, [id]);
+
+  // Sessions can be added/edited in the APK while this screen stays open.
+  usePoll(() => {
+    listSessionsByPatient(id)
+      .then(setSessions)
+      .catch(() => {});
+  }, 3000);
+
+  async function removeSession(sessionId) {
+    if (!confirm('Удалить запись?')) return;
+    setError('');
+    try {
+      await deleteSession(sessionId);
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+    } catch (e) {
+      setError(e.message);
+    }
+  }
 
   useEffect(() => {
     if (openAt === null) return;
@@ -313,14 +334,26 @@ export default function PatientDetail({ id, navigate, back }) {
         <h4 className="sub">Предстоящие</h4>
         <ul className="list">
           {upcoming.map((s) => (
-            <SessionRow key={s.id} s={s} navigate={navigate} names={patientNames} />
+            <SessionRow
+              key={s.id}
+              s={s}
+              navigate={navigate}
+              names={patientNames}
+              onDelete={removeSession}
+            />
           ))}
           {upcoming.length === 0 && <li className="muted">Нет</li>}
         </ul>
         <h4 className="sub">Прошедшие</h4>
         <ul className="list">
           {past.map((s) => (
-            <SessionRow key={s.id} s={s} navigate={navigate} names={patientNames} />
+            <SessionRow
+              key={s.id}
+              s={s}
+              navigate={navigate}
+              names={patientNames}
+              onDelete={removeSession}
+            />
           ))}
           {past.length === 0 && <li className="muted">Нет</li>}
         </ul>
@@ -360,9 +393,9 @@ export default function PatientDetail({ id, navigate, back }) {
   );
 }
 
-function SessionRow({ s, navigate, names }) {
+function SessionRow({ s, navigate, names, onDelete }) {
   return (
-    <li>
+    <li className="row-item">
       <button
         className="row-btn"
         onClick={() => navigate('session', { sessionId: s.id })}
@@ -375,6 +408,16 @@ function SessionRow({ s, navigate, names }) {
           {STATUS_LABEL[s.status] || s.status}
         </span>
       </button>
+      {onDelete && (
+        <button
+          className="icon-btn row-del"
+          aria-label="Удалить запись"
+          title="Удалить запись"
+          onClick={() => onDelete(s.id)}
+        >
+          <TrashIcon />
+        </button>
+      )}
     </li>
   );
 }

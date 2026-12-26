@@ -53,10 +53,14 @@ private fun parsePath(path: String): PathInfo? {
         parts.isEmpty() -> null
         parts.size == 1 -> PathInfo(parts[0], null, null)
         parts.size == 2 -> PathInfo(parts[0], parts[1], null)
-        parts.size == 4 && parts[2] == "photos" -> PathInfo("patient_photos", null, parts[1])
-        parts.size == 5 && parts[2] == "photos" -> PathInfo("patient_photos", parts[4], parts[1])
-        parts.size == 4 && parts[2] == "requests" -> PathInfo("patient_requests", null, parts[1])
-        parts.size == 5 && parts[2] == "requests" -> PathInfo("patient_requests", parts[4], parts[1])
+        parts.size == 3 && parts[0] == "patients" && parts[2] == "photos" ->
+            PathInfo("patient_photos", null, parts[1])
+        parts.size == 4 && parts[0] == "patients" && parts[2] == "photos" ->
+            PathInfo("patient_photos", parts[3], parts[1])
+        parts.size == 3 && parts[0] == "patients" && parts[2] == "requests" ->
+            PathInfo("patient_requests", null, parts[1])
+        parts.size == 4 && parts[0] == "patients" && parts[2] == "requests" ->
+            PathInfo("patient_requests", parts[3], parts[1])
         else -> null
     }
 }
@@ -114,13 +118,17 @@ object Db {
         val info = parsePath(path) ?: return
         val id = info.id ?: newId(path)
         val full = if (info.parentId != null) data + mapOf("patientId" to info.parentId) else data
-        val row = buildJsonObject {
-            put("id", id)
-            put("kind", info.kind)
-            put("data", full.toJson())
-        }
         ioScope.launch {
             runCatching {
+                // Merge with the stored document so partial updates (e.g. methodIds)
+                // never wipe fields written by another screen or by the web app.
+                val existing = fetchRows(PathInfo(info.kind, id, null)).firstOrNull()?.second
+                val merged: Map<String, Any?> = (existing ?: emptyMap()) + full
+                val row = buildJsonObject {
+                    put("id", id)
+                    put("kind", info.kind)
+                    put("data", merged.toJson())
+                }
                 supabase.from("records").upsert(row, onConflict = "id")
             }
         }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { listAllSessions, listMethods, listPatients } from '../db.js';
+import { usePoll } from '../usePoll.js';
 import { fmtMoney, monthStats, planForSession } from '../calc.js';
 import { fmtDateTime, monthLabel, shiftMonth } from '../util.js';
 
@@ -22,6 +23,15 @@ export default function Report({ navigate }) {
       })
       .catch((e) => setError(e.message));
   }, []);
+  usePoll(() => {
+    Promise.all([listAllSessions(), listMethods(), listPatients()])
+      .then(([s, m, p]) => {
+        setSessions(s);
+        setMethods(m);
+        setPatients(p);
+      })
+      .catch(() => {});
+  }, 4000);
 
   const methodsById = Object.fromEntries(methods.map((m) => [m.id, m]));
   const names = Object.fromEntries(

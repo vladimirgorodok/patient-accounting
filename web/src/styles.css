@@ -568,6 +568,11 @@ select.input {
 .row-title { flex: 1; font-weight: 600; }
 .row-sub { color: var(--muted); font-weight: 500; font-size: 12.5px; }
 
+.row-item { display: flex; align-items: center; gap: 6px; }
+.row-item .row-btn { flex: 1; min-width: 0; }
+.row-del { width: 36px; height: 36px; color: var(--danger); }
+.row-del:hover { background: var(--danger-soft); color: var(--danger); }
+
 .li-row {
   display: flex;
   align-items: center;

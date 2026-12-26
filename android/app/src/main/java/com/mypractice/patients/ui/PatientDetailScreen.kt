@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -63,6 +64,7 @@ import kotlinx.coroutines.withContext
 import com.mypractice.patients.data.Patient
 import com.mypractice.patients.data.PatientReq
 import com.mypractice.patients.data.Photo
+import com.mypractice.patients.data.Session
 import com.mypractice.patients.data.parsePatient
 import com.mypractice.patients.data.parsePatientReq
 import com.mypractice.patients.data.parsePhoto
@@ -107,6 +109,7 @@ fun PatientDetailScreen(
     }
 
     var fullIndex by remember { mutableStateOf<Int?>(null) }
+    var deleteSessionTarget by remember { mutableStateOf<Session?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uploadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -274,11 +277,34 @@ fun PatientDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    IconButton(onClick = { deleteSessionTarget = s }) {
+                        Icon(Icons.Default.Delete, "Удалить", tint = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
             if (sessions.isEmpty()) Text("Сеансов нет", style = MaterialTheme.typography.bodySmall)
             androidx.compose.foundation.layout.Spacer(Modifier.size(80.dp))
         }
+    }
+
+    // ---- delete session confirmation ----
+    deleteSessionTarget?.let { s ->
+        AlertDialog(
+            onDismissRequest = { deleteSessionTarget = null },
+            title = { Text("Удалить запись?") },
+            text = { Text("${s.dateRu()} ${s.timeStr()} — запись будет удалена безвозвратно.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        Db.delete("sessions/${s.id}")
+                        deleteSessionTarget = null
+                    },
+                ) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteSessionTarget = null }) { Text("Отмена") }
+            },
+        )
     }
 
     // ---- fullscreen photo pager ----

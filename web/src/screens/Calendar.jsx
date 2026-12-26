@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { listPatients, listSessionsByMonth } from '../db.js';
+import { deleteSession, listPatients, listSessionsByMonth } from '../db.js';
+import { usePoll } from '../usePoll.js';
+import { TrashIcon } from '../icons.jsx';
 import {
   asDate,
   currentMonth,
@@ -47,6 +49,29 @@ export default function Calendar({ navigate }) {
       .then(setPatients)
       .catch((e) => setError(e.message));
   }, []);
+
+  // Pull sessions written from the APK / another device without manual reload.
+  usePoll(() => {
+    listSessionsByMonth(month)
+      .then((list) => setSessions(list))
+      .catch(() => {});
+  }, 3000);
+  usePoll(() => {
+    listPatients()
+      .then(setPatients)
+      .catch(() => {});
+  }, 5000);
+
+  async function removeSession(id) {
+    if (!confirm('Удалить запись?')) return;
+    setError('');
+    try {
+      await deleteSession(id);
+      setSessions((prev) => prev.filter((s) => s.id !== id));
+    } catch (e) {
+      setError(e.message);
+    }
+  }
 
   const names = useMemo(
     () =>
@@ -206,7 +231,7 @@ export default function Calendar({ navigate }) {
           )}
           <ul className="list">
             {dayList.map((s) => (
-              <li key={s.id}>
+              <li key={s.id} className="row-item">
                 <button
                   className="row-btn"
                   onClick={() => navigate('session', { sessionId: s.id })}
@@ -221,6 +246,14 @@ export default function Calendar({ navigate }) {
                   <span className="badge" data-status={s.status}>
                     {STATUS_LABEL[s.status] || s.status}
                   </span>
+                </button>
+                <button
+                  className="icon-btn row-del"
+                  aria-label="Удалить запись"
+                  title="Удалить запись"
+                  onClick={() => removeSession(s.id)}
+                >
+                  <TrashIcon />
                 </button>
               </li>
             ))}
