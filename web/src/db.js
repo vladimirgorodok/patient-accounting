@@ -144,32 +144,6 @@ export async function deleteMethod(id) {
   await remove(id);
 }
 
-// ---- standalone payments (not tied to a session: prepayment, package, other) ----
-export async function listPayments() {
-  const list = await listKind('payments');
-  list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-  return list;
-}
-
-export async function listPaymentsByPatient(patientId) {
-  return (await listPayments()).filter((p) => p.patientId === patientId);
-}
-
-export async function savePayment(id, data) {
-  if (id) {
-    const cur = (await listKind('payments')).find((p) => p.id === id);
-    const merged = { ...(cur || {}), ...data };
-    delete merged.id;
-    await update(id, merged);
-    return id;
-  }
-  return insert('payments', data);
-}
-
-export async function deletePayment(id) {
-  await remove(id);
-}
-
 // ---- sessions (datetime stored as epoch millis, returned as Date) ----
 function toSession(row) {
   // Callers pass already-flattened rows (listKind/getById apply toRow once).

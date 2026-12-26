@@ -572,12 +572,6 @@ select.input {
 .row-item .row-btn { flex: 1; min-width: 0; }
 .row-del { width: 36px; height: 36px; color: var(--danger); }
 .row-del:hover { background: var(--danger-soft); color: var(--danger); }
-.pay-amount {
-  font-weight: 800;
-  color: var(--ok);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
 
 .li-row {
   display: flex;

@@ -34,7 +34,6 @@ import com.mypractice.patients.data.fmtDateRu
 import com.mypractice.patients.data.money
 import com.mypractice.patients.data.parseMethod
 import com.mypractice.patients.data.parsePatient
-import com.mypractice.patients.data.parsePayment
 import com.mypractice.patients.data.parseSession
 import com.mypractice.patients.data.useList
 import java.time.YearMonth
@@ -50,7 +49,6 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
     val sessions = useList("sessions", ::parseSession)
     val patients = useList("patients", ::parsePatient)
     val methods = useList("methods", ::parseMethod)
-    val payments = useList("payments", ::parsePayment)
 
     var month by remember { mutableStateOf(YearMonth.now()) }
     val prefix = "%04d-%02d".format(month.year, month.monthValue)
@@ -60,7 +58,6 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
         it.isSession && it.status == "done" && (it.paymentDate ?: "").startsWith(prefix)
     }
     val planSum = paying.sumOf { it.plan(methods) }
-    val paidSum = paying.sumOf { it.paymentAmount }
 
     // fact: actual deductions paid out this month (by payout date)
     val factSessions = sessions.filter {
@@ -68,13 +65,14 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
     }
     val factSum = factSessions.sumOf { it.deductionActual ?: 0.0 }
 
-    // consultation payments this month
-    val consultSum = sessions.filter {
-        !it.isSession && it.status == "done" && (it.paymentDate ?: "").startsWith(prefix)
-    }.sumOf { it.paymentAmount }
-
-    // standalone payments (prepayment, package, other) this month
-    val otherSum = payments.filter { it.date.startsWith(prefix) }.sumOf { it.amount }
+    // payments for the month (session or consultation), by payment date or session date
+    val paidSessions = sessions
+        .filter { s ->
+            Math.round(s.paymentAmount) > 0 &&
+                (s.paymentDate?.takeIf { it.isNotBlank() } ?: s.dateStr()).startsWith(prefix)
+        }
+        .sortedByDescending { it.datetime }
+    val paidMonthSum = paidSessions.sumOf { Math.round(it.paymentAmount).toDouble() }
 
     // debt: done sessions with payment, no fact yet
     val debt = sessions.filter {
@@ -104,13 +102,52 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
                 IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
             }
 
-            Stat("Оплаты за сеансы", paidSum)
+            Stat("Оплаты за месяц", paidMonthSum)
             Stat("К отчислению (план)", planSum)
             Stat("Отчислено (факт)", factSum)
             Stat("Остаток (не отчислено)", debt.sumOf { it.plan(methods) })
-            Stat("Оплаты за консультации", consultSum)
-            Stat("Прочие оплаты", otherSum)
-            Stat("Всего получено", paidSum + consultSum + otherSum)
+
+            SectionTitle("Оплаты за месяц (${paidSessions.size})")
+            if (paidSessions.isEmpty()) {
+                Text(
+                    "Оплат нет — оплата указывается в карточке сеанса",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            paidSessions.forEach { s ->
+                val p = patients.find { it.id == s.patientId }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenSession(s.id) },
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p?.fio ?: "пациент?", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                (if (s.isSession) "Сеанс" else "Консультация") + " · " +
+                                    fmtDateRu(s.paymentDate?.takeIf { it.isNotBlank() } ?: s.dateStr()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            "${money(s.paymentAmount)} ₽",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
 
             SectionTitle("Не отчислено (${debt.size})")
             if (debt.isEmpty()) Text("Все отчислено ✓", color = MaterialTheme.colorScheme.primary)

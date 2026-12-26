@@ -90,16 +90,8 @@ private val MONEY_FORMAT: NumberFormat =
 /** Whole rubles with grouping: 1500.0 → "1 500" */
 fun money(v: Double): String = MONEY_FORMAT.format(Math.round(v))
 
-// Payments live in two places: payment fields on a session (paymentAmount/paymentDate)
-// and standalone `payments` records (prepayment, package, other) not tied to a session.
-
-data class Payment(
-    val id: String,
-    val patientId: String,
-    val date: String,       // "YYYY-MM-DD"
-    val amount: Double,
-    val comment: String,
-)
+// Payments are stored on the session itself (paymentAmount / paymentDate)
+// and summarized in the report.
 
 data class Patient(
     val id: String,
@@ -188,14 +180,6 @@ fun parsePatientReq(id: String, m: Map<String, Any?>) =
     PatientReq(id, s(m, "requestId"), s(m, "date"), s(m, "comment"))
 
 fun parseMethod(id: String, m: Map<String, Any?>) = Method(id, s(m, "title"), d(m, "deductionRate"))
-
-fun parsePayment(id: String, m: Map<String, Any?>) = Payment(
-    id = id,
-    patientId = s(m, "patientId"),
-    date = s(m, "date"),
-    amount = d(m, "amount"),
-    comment = s(m, "comment"),
-)
 
 fun parseSession(id: String, m: Map<String, Any?>) = Session(
     id = id,
