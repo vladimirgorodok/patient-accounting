@@ -17,7 +17,7 @@ SPEC.md    схема базы, экраны, формулы отчислени�
 2. SQL-редактор: открыть `supabase/migrations/0001_schema.sql`, скопировать его содержимое (не путь!) и выполнить — создаст таблицу `records(id, kind, data jsonb)` и доступ. Затем там же выполнить `supabase/migrations/0002_storage.sql` (политики bucket `photos`; сначала создайте bucket).
 3. Storage → создать bucket `photos`.
 4. Authentication → Users → Add user (email + пароль) — им вы входите в приложение (Android APK и веб).
-5. Ключи: Project URL уже указан (`https://kfwgnxrgoutixyqkpjpm.supabase.co`), осталось вставить anon public key из Project Settings → API вместо заглушки `PASTE_ME_SUPABASE_ANON_KEY` в `web/src/supabaseClient.js` и `android/.../data/SupabaseClient.kt`.
+5. Ключи уже прописаны: Project URL `https://kfwgnxrgoutixyqkpjpm.supabase.co` и publishable key в `web/src/supabaseClient.js` и `android/.../data/SupabaseClient.kt`.
 
 Безопасность: RLS — single-user demo, policy `allow_all_records` (открытый доступ), задана в миграции.
 
@@ -52,7 +52,7 @@ npm install
 npm run build        # проверка, сборка в web/dist
 npm run dev          # локально в браузере
 ```
-1. Вставить anon public key в `web/src/supabaseClient.js` и `SupabaseClient.kt` (заглушка `PASTE_ME_SUPABASE_ANON_KEY`), закоммитить.
+1. `web/src/supabaseClient.js` и `SupabaseClient.kt` уже содержат URL и ключ проекта, закоммитить изменения.
 2. Репозиторий → **Settings → Pages → Source: GitHub Actions** (один раз).
 3. Запушить → workflow «Web (GitHub Pages)» соберёт и опубликует.
 4. Сайт: `https://<ваш-логин>.github.io/<имя-репозитория>/`

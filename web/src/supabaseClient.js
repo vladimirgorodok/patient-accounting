@@ -4,5 +4,5 @@ import { createClient } from '@supabase/supabase-js';
 // with your project's anon public key.
 export const supabase = createClient(
   'https://kfwgnxrgoutixyqkpjpm.supabase.co',
-  'PASTE_ME_SUPABASE_ANON_KEY'
+  'sb_publishable_GFF_bkVfdXHjBSVsARcO3g_gn3a-B3w'
 );
