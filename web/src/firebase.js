@@ -11,12 +11,12 @@ import { getAuth } from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
 
 export const firebaseConfig = {
-  apiKey: 'PASTE_ME',
-  authDomain: 'PASTE_ME',
-  projectId: 'PASTE_ME',
-  storageBucket: 'PASTE_ME',
-  messagingSenderId: 'PASTE_ME',
-  appId: 'PASTE_ME',
+  apiKey: 'AIzaSyBqRlPh1B8oDGNUuw6jWA041KQlOjkJ6Wc',
+  authDomain: 'patients-8c4e4.firebaseapp.com',
+  projectId: 'patients-8c4e4',
+  storageBucket: 'patients-8c4e4.firebasestorage.app',
+  messagingSenderId: '882049876174',
+  appId: '1:882049876174:web:555ebd0a982832ec78d09f',
 };
 
 export const app = initializeApp(firebaseConfig);
