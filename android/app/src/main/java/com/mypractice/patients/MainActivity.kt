@@ -2,6 +2,7 @@ package com.mypractice.patients
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -122,6 +123,16 @@ private fun Root() {
     }
 
     var screen by remember { mutableStateOf<Screen>(Screen.Patients) }
+
+    // System Back on detail screens returns inside the app (back to the patient
+    // list or to the screen it was opened from) instead of closing the app.
+    BackHandler(enabled = screen is Screen.Patient || screen is Screen.Session) {
+        screen = when (val s = screen) {
+            is Screen.Patient -> Screen.Patients
+            is Screen.Session -> s.backTo
+            else -> screen
+        }
+    }
 
     val tabs = listOf(
         Screen.Patients to ("Пациенты" to Icons.Default.Groups),
