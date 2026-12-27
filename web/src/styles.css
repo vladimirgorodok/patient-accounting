@@ -327,6 +327,12 @@ h3 { font-size: 16px; font-weight: 700; }
   color: var(--muted);
   letter-spacing: 0.02em;
 }
+.brand-mark img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  display: block;
+}
 
 .tabs {
   display: flex;
@@ -373,6 +379,37 @@ h3 { font-size: 16px; font-weight: 700; }
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.user-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gradient);
+  color: var(--on-brand);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  flex: none;
+}
+.user-email {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .content { display: flex; flex-direction: column; gap: 16px; }
@@ -1085,6 +1122,7 @@ select.input {
   .tab svg { display: none; }
   .user-chip { gap: 6px; }
   .user-email { display: none; }
+  .user-pill { padding: 4px; }
   .card { padding: 14px; border-radius: 14px; }
   .grid2 { grid-template-columns: minmax(0, 1fr); }
   .title { font-size: 19px; }

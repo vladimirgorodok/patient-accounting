@@ -95,7 +95,9 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">П</span>
+          <span className="brand-mark">
+            <img src="./brand-mark.png" alt="" />
+          </span>
           <span>
             Практика
             <small>учёт пациентов</small>
@@ -115,10 +117,14 @@ export default function App() {
         </nav>
         <div className="user-chip">
           <ThemeButton />
+          <div className="user-pill" title={user.email}>
+            <span className="avatar">{(user.email || 'П').slice(0, 1).toUpperCase()}</span>
+            <span className="user-email">{user.email}</span>
+          </div>
           <button
             className="btn ghost small danger"
             onClick={() => supabase.auth.signOut()}
-            title={user.email}
+            title="Выйти, чтобы войти под другим пользователем"
           >
             Выйти
           </button>

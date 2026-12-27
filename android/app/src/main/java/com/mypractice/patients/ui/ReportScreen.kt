@@ -1,25 +1,30 @@
 package com.mypractice.patients.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,8 +33,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mypractice.patients.data.fmtDateRu
 import com.mypractice.patients.data.money
 import com.mypractice.patients.data.parseMethod
@@ -43,7 +52,6 @@ private val MONTHS = listOf(
     "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportScreen(onOpenSession: (String) -> Unit) {
     val sessions = useList("sessions", ::parseSession)
@@ -78,6 +86,7 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
     val debt = sessions.filter {
         it.isSession && it.status == "done" && it.paymentAmount > 0 && it.deductionActual == null
     }.sortedByDescending { it.datetime }
+    val debtSum = debt.sumOf { it.plan(methods) }
 
     Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0)) { pad ->
         Column(
@@ -85,103 +94,220 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
                 .padding(pad)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
             ) {
-                IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, "Назад") }
-                Text(
-                    "${MONTHS[month.monthValue - 1]} ${month.year}",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
+                SquareIconButton(Icons.Default.ChevronLeft, "Предыдущий месяц", {
+                    month = month.minusMonths(1)
+                })
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        MONTHS[month.monthValue - 1],
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        month.year.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                SquareIconButton(Icons.Default.ChevronRight, "Следующий месяц", {
+                    month = month.plusMonths(1)
+                })
             }
 
-            Stat("Оплаты за месяц", paidMonthSum)
-            Stat("К отчислению (план)", planSum)
-            Stat("Отчислено (факт)", factSum)
-            Stat("Остаток (не отчислено)", debt.sumOf { it.plan(methods) })
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                StatCard("Оплаты за месяц", paidMonthSum, Modifier.weight(1f))
+                StatCard("К отчислению (план)", planSum, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                StatCard("Отчислено (факт)", factSum, Modifier.weight(1f))
+                StatCard("Остаток", debtSum, Modifier.weight(1f), danger = debtSum > 0)
+            }
 
-            SectionTitle("Оплаты за месяц (${paidSessions.size})")
+            SectionTitle("Оплаты за месяц (${paidSessions.size})", PaddingValues(top = 4.dp, bottom = 0.dp))
             if (paidSessions.isEmpty()) {
-                Text(
-                    "Оплат нет — оплата указывается в карточке сеанса",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            paidSessions.forEach { s ->
-                val p = patients.find { it.id == s.patientId }
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenSession(s.id) },
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(p?.fio ?: "пациент?", style = MaterialTheme.typography.titleSmall)
+                EmptyLine("Оплат нет — оплата указывается в карточке сеанса")
+            } else {
+                AppCard(padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                    paidSessions.forEachIndexed { index, s ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val p = patients.find { it.id == s.patientId }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenSession(s.id) }
+                                .padding(vertical = 9.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    p?.fio ?: "пациент?",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    (if (s.isSession) "Сеанс" else "Консультация") + " · " +
+                                        fmtDateRu(s.paymentDate?.takeIf { it.isNotBlank() } ?: s.dateStr()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Text(
-                                (if (s.isSession) "Сеанс" else "Консультация") + " · " +
-                                    fmtDateRu(s.paymentDate?.takeIf { it.isNotBlank() } ?: s.dateStr()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                "${money(s.paymentAmount)} ₽",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.ExtraBold,
                             )
                         }
-                        Text(
-                            "${money(s.paymentAmount)} ₽",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
                     }
                 }
             }
 
-            SectionTitle("Не отчислено (${debt.size})")
-            if (debt.isEmpty()) Text("Все отчислено ✓", color = MaterialTheme.colorScheme.primary)
-            debt.forEach { s ->
-                val p = patients.find { it.id == s.patientId }
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenSession(s.id) },
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("${p?.fio ?: "пациент?"} · ${s.dateRu()}", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Оплата ${money(s.paymentAmount)} ₽ → к отчислению ${money(s.plan(methods))} ₽",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            SectionTitle("Не отчислено (${debt.size})", PaddingValues(top = 4.dp, bottom = 0.dp))
+            if (debt.isEmpty()) {
+                AppCard(padding = PaddingValues(16.dp)) {
+                    Text(
+                        "Всё отчислено ✓",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LocalExtra.current.ok,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            } else {
+                AppCard(padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                    debt.forEachIndexed { index, s ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val p = patients.find { it.id == s.patientId }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenSession(s.id) }
+                                .padding(vertical = 9.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${p?.fio ?: "пациент?"} · ${s.dateRu()}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "Оплата ${money(s.paymentAmount)} ₽ → к отчислению ${money(s.plan(methods))} ₽",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "${money(s.plan(methods))} ₽",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
             }
 
-            SectionTitle("Отчислено в этом месяце")
-            if (factSessions.isEmpty()) Text("—", style = MaterialTheme.typography.bodySmall)
-            factSessions.sortedBy { it.deductionPaidAt }.forEach { s ->
-                val p = patients.find { it.id == s.patientId }
+            SectionTitle("Отчислено в этом месяце", PaddingValues(top = 4.dp, bottom = 0.dp))
+            if (factSessions.isEmpty()) {
+                EmptyLine("Пока ничего не перечислено")
+            } else {
+                AppCard(padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                    factSessions.sortedBy { it.deductionPaidAt }.forEachIndexed { index, s ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val p = patients.find { it.id == s.patientId }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenSession(s.id) }
+                                .padding(vertical = 9.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    p?.fio ?: "пациент?",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    fmtDateRu(s.deductionPaidAt),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                "${money(s.deductionActual ?: 0.0)} ₽",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = LocalExtra.current.ok,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(84.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatCard(
+    label: String,
+    value: Double,
+    modifier: Modifier = Modifier,
+    danger: Boolean = false,
+) {
+    val ex = LocalExtra.current
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
+        modifier = modifier.height(92.dp),
+    ) {
+        Row(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(
+                        if (danger) Brush.verticalGradient(listOf(ex.danger, Color(0xFFF97316)))
+                        else brandBrush(),
+                    ),
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
-                    "${fmtDateRu(s.deductionPaidAt)} · ${p?.fio ?: "пациент?"} — ${money(s.deductionActual ?: 0.0)} ₽",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenSession(s.id) }
-                        .padding(vertical = 4.dp),
+                    label.uppercase(),
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "${money(value)} ₽",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                 )
             }
         }
@@ -189,25 +315,12 @@ fun ReportScreen(onOpenSession: (String) -> Unit) {
 }
 
 @Composable
-private fun Stat(label: String, value: Double) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "${money(value)} ₽",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+private fun EmptyLine(text: String) {
+    AppCard(padding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

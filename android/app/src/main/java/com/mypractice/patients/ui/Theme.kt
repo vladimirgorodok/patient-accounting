@@ -38,6 +38,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -45,10 +47,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Typography
+import com.mypractice.patients.R
 
 enum class ThemeMode(val label: String) {
     SYSTEM("Система"),
@@ -116,6 +123,93 @@ class ThemePrefsState(private val prefs: SharedPreferences) {
 
 val LocalThemeState = staticCompositionLocalOf<ThemePrefsState> {
     error("LocalThemeState not provided")
+}
+
+/** Extra semantic colors (badges, soft fills) that Material's scheme does not carry. */
+class ExtraColors(
+    val ok: Color,
+    val okSoft: Color,
+    val warn: Color,
+    val warnSoft: Color,
+    val plannedBg: Color,
+    val plannedFg: Color,
+    val danger: Color,
+    val dangerSoft: Color,
+    val glass: Color,
+    val glow1: Color,
+    val glow2: Color,
+)
+
+private fun extraColors(dark: Boolean, accent: AccentOption, sub: SubTheme): ExtraColors {
+    val p = palette(dark, sub)
+    if (dark) return ExtraColors(
+        ok = Color(0xFF34D399),
+        okSoft = Color(0x3A059669),
+        warn = Color(0xFFFBBF24),
+        warnSoft = Color(0x40B45309),
+        plannedBg = Color(0x3D6366F1),
+        plannedFg = Color(0xFFC7D2FE),
+        danger = Color(0xFFF87171),
+        dangerSoft = Color(0x40DC2626),
+        glass = p.surface.copy(alpha = 0.86f),
+        glow1 = if (sub == SubTheme.GRAPHITE) Color.Transparent
+        else lerp(p.bg, accent.color2, 0.22f).copy(alpha = 0.85f),
+        glow2 = if (sub == SubTheme.GRAPHITE) Color.Transparent
+        else lerp(p.bg, Color(0xFF6366F1), 0.18f).copy(alpha = 0.75f),
+    )
+    return ExtraColors(
+        ok = Color(0xFF059669),
+        okSoft = Color(0xFFD1FAE5),
+        warn = Color(0xFFB45309),
+        warnSoft = Color(0xFFFEF3C7),
+        plannedBg = Color(0xFFE0E9FF),
+        plannedFg = Color(0xFF3730A3),
+        danger = Color(0xFFDC2626),
+        dangerSoft = Color(0xFFFEE2E2),
+        glass = Color.White.copy(alpha = 0.86f),
+        glow1 = if (sub == SubTheme.GRAPHITE) Color.Transparent
+        else lerp(p.bg, accent.color2, 0.34f),
+        glow2 = if (sub == SubTheme.GRAPHITE) Color.Transparent
+        else when (sub) {
+            SubTheme.WARM -> Color(0xFFF7DCD6)
+            SubTheme.AURORA -> Color(0xFFF3D9FF)
+            else -> Color(0xFFDFE6FF)
+        },
+    )
+}
+
+val LocalExtra = staticCompositionLocalOf<ExtraColors> {
+    error("LocalExtra not provided")
+}
+
+val AppFont = FontFamily(
+    Font(R.font.manrope_regular, FontWeight.Normal),
+    Font(R.font.manrope_medium, FontWeight.Medium),
+    Font(R.font.manrope_semibold, FontWeight.SemiBold),
+    Font(R.font.manrope_bold, FontWeight.Bold),
+    Font(R.font.manrope_extrabold, FontWeight.ExtraBold),
+)
+
+private fun TextStyle.m(): TextStyle = copy(fontFamily = AppFont)
+
+private val AppTypography: Typography = Typography().let { t ->
+    Typography(
+        displayLarge = t.displayLarge.m(),
+        displayMedium = t.displayMedium.m(),
+        displaySmall = t.displaySmall.m(),
+        headlineLarge = t.headlineLarge.m().copy(fontWeight = FontWeight.ExtraBold),
+        headlineMedium = t.headlineMedium.m().copy(fontWeight = FontWeight.ExtraBold),
+        headlineSmall = t.headlineSmall.m().copy(fontWeight = FontWeight.ExtraBold),
+        titleLarge = t.titleLarge.m().copy(fontWeight = FontWeight.ExtraBold),
+        titleMedium = t.titleMedium.m().copy(fontWeight = FontWeight.Bold),
+        titleSmall = t.titleSmall.m().copy(fontWeight = FontWeight.SemiBold),
+        bodyLarge = t.bodyLarge.m(),
+        bodyMedium = t.bodyMedium.m(),
+        bodySmall = t.bodySmall.m().copy(fontWeight = FontWeight.Medium),
+        labelLarge = t.labelLarge.m().copy(fontWeight = FontWeight.SemiBold),
+        labelMedium = t.labelMedium.m().copy(fontWeight = FontWeight.SemiBold),
+        labelSmall = t.labelSmall.m().copy(fontWeight = FontWeight.SemiBold),
+    )
 }
 
 private class Palette(
@@ -289,6 +383,9 @@ fun AppTheme(content: @Composable () -> Unit) {
     else lightScheme(state.accent, state.subtheme)
     val brush = backgroundBrush(dark, state.accent, state.subtheme)
     val palette = palette(dark, state.subtheme)
+    val extra = remember(dark, state.accent, state.subtheme) {
+        extraColors(dark, state.accent, state.subtheme)
+    }
     val view = LocalView.current
     val window = (view.context as? Activity)?.window
     SideEffect {
@@ -308,9 +405,33 @@ fun AppTheme(content: @Composable () -> Unit) {
         large = RoundedCornerShape(if (graphite) 12.dp else 20.dp),
         extraLarge = RoundedCornerShape(if (graphite) 14.dp else 26.dp),
     )
-    CompositionLocalProvider(LocalThemeState provides state) {
-        MaterialTheme(colorScheme = scheme, shapes = shapes) {
-            Box(Modifier.fillMaxSize().background(brush)) {
+    CompositionLocalProvider(LocalThemeState provides state, LocalExtra provides extra) {
+        MaterialTheme(colorScheme = scheme, shapes = shapes, typography = AppTypography) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(brush)
+                    .drawBehind {
+                        if (extra.glow1 != Color.Transparent) {
+                            drawRect(
+                                Brush.radialGradient(
+                                    colors = listOf(extra.glow1, Color.Transparent),
+                                    center = Offset(size.width * 0.1f, 0f),
+                                    radius = size.width * 1.05f,
+                                ),
+                            )
+                        }
+                        if (extra.glow2 != Color.Transparent) {
+                            drawRect(
+                                Brush.radialGradient(
+                                    colors = listOf(extra.glow2, Color.Transparent),
+                                    center = Offset(size.width * 0.98f, size.height * 0.04f),
+                                    radius = size.width * 0.85f,
+                                ),
+                            )
+                        }
+                    },
+            ) {
                 content()
             }
         }

@@ -9,32 +9,35 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,35 +54,34 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mypractice.patients.data.Db
-import com.mypractice.patients.data.supabase
-import io.github.jan.supabase.storage.storage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.mypractice.patients.data.Patient
-import com.mypractice.patients.data.PatientReq
-import com.mypractice.patients.data.Photo
-import com.mypractice.patients.data.Session
-import com.mypractice.patients.data.parsePatient
-import com.mypractice.patients.data.parsePatientReq
-import com.mypractice.patients.data.parsePhoto
-import com.mypractice.patients.data.parseReq
-import com.mypractice.patients.data.parseSession
-import com.mypractice.patients.data.useDoc
-import com.mypractice.patients.data.useList
 import com.mypractice.patients.data.Method
+import com.mypractice.patients.data.PatientReq
+import com.mypractice.patients.data.ReqDict
+import com.mypractice.patients.data.Session
 import com.mypractice.patients.data.fmtDateRu
 import com.mypractice.patients.data.maskDateRu
 import com.mypractice.patients.data.money
 import com.mypractice.patients.data.parseDateRu
 import com.mypractice.patients.data.parseMethod
+import com.mypractice.patients.data.parsePatient
+import com.mypractice.patients.data.parsePatientReq
+import com.mypractice.patients.data.parsePhoto
+import com.mypractice.patients.data.parseReq
+import com.mypractice.patients.data.parseSession
+import com.mypractice.patients.data.supabase
+import com.mypractice.patients.data.useDoc
+import com.mypractice.patients.data.useList
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PatientDetailScreen(
     patientId: String,
@@ -144,18 +146,21 @@ fun PatientDetailScreen(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(4.dp),
-            ) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
-                Text(patient?.fio ?: "…", style = MaterialTheme.typography.titleLarge)
-            }
+            DetailHeader(
+                title = patient?.fio ?: "…",
+                subtitle = "Карточка пациента",
+                onBack = onBack,
+            )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAddSession) { Icon(Icons.Default.Add, "Сеанс") }
+            ExtendedFloatingActionButton(
+                onClick = onAddSession,
+                icon = { Icon(Icons.Default.Add, null) },
+                text = { Text("Сеанс", fontWeight = FontWeight.Bold) },
+                shape = RoundedCornerShape(18.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
         },
     ) { pad ->
         Column(
@@ -164,127 +169,200 @@ fun PatientDetailScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (patient == null) { Text("Загрузка…"); return@Column }
+            if (patient == null) {
+                Text("Загрузка…", Modifier.padding(16.dp))
+                return@Column
+            }
+            Spacer(Modifier.height(2.dp))
 
             // ---- photos ----
-            SectionTitle("Фото")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                photos.sortedBy { it.sort }.forEachIndexed { index, ph ->
-                    AsyncImage(
-                        model = ph.url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { fullIndex = index },
-                    )
+            AppCard(padding = PaddingValues(14.dp)) {
+                CardTitle("Фото")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    photos.sortedBy { it.sort }.forEachIndexed { index, ph ->
+                        AsyncImage(
+                            model = ph.url,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(82.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { fullIndex = index },
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .size(82.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { uploadLauncher.launch("image/*") },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                Icons.Default.Add,
+                                "Добавить фото",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                "Фото",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
-                Box(
-                    Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { uploadLauncher.launch("image/*") },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Default.Add, "Добавить фото") }
             }
 
             // ---- fields ----
-            SectionTitle("Данные")
-            Field("Фамилия", last, { last = it; saved = false })
-            Field("Имя", first, { first = it; saved = false })
-            Field("Отчество", middle, { middle = it; saved = false })
-            MaskedField(
-                "Дата рождения",
-                dob,
-                { dob = it; saved = false },
-                ::maskDateRu,
-                placeholder = "ДД.ММ.ГГГГ",
-            )
-            Field("Адрес", address, { address = it; saved = false }, singleLine = false)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
+            AppCard {
+                CardTitle("Данные")
+                Field("Фамилия", last, { last = it; saved = false })
+                Field("Имя", first, { first = it; saved = false })
+                Field("Отчество", middle, { middle = it; saved = false })
+                MaskedField(
+                    "Дата рождения",
+                    dob,
+                    { dob = it; saved = false },
+                    ::maskDateRu,
+                    placeholder = "ДД.ММ.ГГГГ",
+                )
+                Field("Адрес", address, { address = it; saved = false }, singleLine = false)
+                GradientButton(
+                    text = "Сохранить",
                     onClick = {
                         Db.set(
                             "patients/$patientId",
                             mapOf(
                                 "lastName" to last.trim(), "firstName" to first.trim(),
                                 "middleName" to middle.trim(), "dob" to parseDateRu(dob),
-                                "address" to address.trim(), "methodIds" to patient!!.methodIds,
+                                "address" to address.trim(), "methodIds" to patient.methodIds,
                             ),
                         )
                         saved = true
                     },
-                ) { Text("Сохранить") }
-                if (saved) Text("✓ Сохранено", color = MaterialTheme.colorScheme.secondary)
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                if (saved) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.CheckCircle,
+                            null,
+                            tint = LocalExtra.current.ok,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            "Сохранено",
+                            color = LocalExtra.current.ok,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
 
             // ---- methods ----
-            SectionTitle("Методы работы")
-            methods.forEach { m ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = patient.methodIds.contains(m.id),
-                        onCheckedChange = { checked ->
-                            val ids = if (checked) patient.methodIds + m.id else patient.methodIds - m.id
-                            Db.set("patients/$patientId", mapOf("methodIds" to ids))
-                        },
+            AppCard {
+                CardTitle("Методы работы")
+                if (methods.isEmpty()) {
+                    Text(
+                        "Справочник методов пуст (вкладка «Справочники»)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text("${m.title} — ${m.deductionRate.toInt()}%")
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        methods.forEach { m ->
+                            val selected = patient.methodIds.contains(m.id)
+                            PillChip(
+                                label = "${m.title} · ${m.deductionRate.toInt()}%",
+                                selected = selected,
+                                onClick = {
+                                    val ids = if (selected) patient.methodIds - m.id
+                                    else patient.methodIds + m.id
+                                    Db.set("patients/$patientId", mapOf("methodIds" to ids))
+                                },
+                            )
+                        }
+                    }
                 }
             }
-            if (methods.isEmpty()) Text("Справочник методов пуст (вкладка «Справочники»)", style = MaterialTheme.typography.bodySmall)
 
             // ---- requests ----
-            SectionTitle("Запросы")
-            AddRequestForm(patientId, reqDict)
-            patientReqs.sortedByDescending { it.date }.forEach { pr ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(reqDict.find { it.id == pr.requestId }?.title ?: "—")
-                        Text(
-                            listOf(fmtDateRu(pr.date), pr.comment).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = { Db.delete("patients/$patientId/requests/${pr.id}") }) {
-                        Icon(Icons.Default.Delete, "Удалить")
-                    }
+            AppCard {
+                CardTitle("Запросы")
+                AddRequestForm(patientId, reqDict)
+                if (patientReqs.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                patientReqs.sortedByDescending { it.date }.forEach { pr ->
+                    RequestRow(patientId, pr, reqDict)
                 }
             }
 
             // ---- sessions ----
-            SectionTitle("Сеансы и консультации")
-            sessions.sortedByDescending { it.datetime }.forEach { s ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenSession(s.id) },
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${s.dateRu()} ${s.timeStr()} · ${if (s.isSession) "сеанс" else "консультация"}")
-                        Text(
-                            when (s.status) { "done" -> "проведён"; "canceled" -> "отменён"; else -> "запланирован" } +
-                                (if (s.paymentAmount > 0) " · оплата ${money(s.paymentAmount)} ₽" else ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = { deleteSessionTarget = s }) {
-                        Icon(Icons.Default.Delete, "Удалить", tint = MaterialTheme.colorScheme.error)
+            AppCard {
+                CardTitle("Сеансы и консультации")
+                if (sessions.isEmpty()) {
+                    Text(
+                        "Сеансов пока нет",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                sessions.sortedByDescending { it.datetime }.forEachIndexed { index, s ->
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenSession(s.id) }
+                            .padding(vertical = 4.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "${s.dateRu()} ${s.timeStr()} · ${if (s.isSession) "сеанс" else "консультация"}",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                StatusBadge(s.status)
+                                if (s.paymentAmount > 0) {
+                                    Text(
+                                        "оплата ${money(s.paymentAmount)} ₽",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        IconButton(onClick = { deleteSessionTarget = s }) {
+                            Icon(
+                                Icons.Default.Delete,
+                                "Удалить",
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }
-            if (sessions.isEmpty()) Text("Сеансов нет", style = MaterialTheme.typography.bodySmall)
 
-            androidx.compose.foundation.layout.Spacer(Modifier.size(80.dp))
+            Spacer(Modifier.height(84.dp))
         }
     }
 
@@ -292,7 +370,9 @@ fun PatientDetailScreen(
     deleteSessionTarget?.let { s ->
         AlertDialog(
             onDismissRequest = { deleteSessionTarget = null },
-            title = { Text("Удалить запись?") },
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Удалить запись?", fontWeight = FontWeight.ExtraBold) },
             text = { Text("${s.dateRu()} ${s.timeStr()} — запись будет удалена безвозвратно.") },
             confirmButton = {
                 TextButton(
@@ -310,19 +390,38 @@ fun PatientDetailScreen(
 
     // ---- fullscreen photo pager ----
     fullIndex?.let { start ->
+        val sortedPhotos = photos.sortedBy { it.sort }
         val pagerState = rememberPagerState(initialPage = start) { photos.size }
         Box(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black),
         ) {
-            if (photos.isNotEmpty()) {
+            if (sortedPhotos.isNotEmpty()) {
                 HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                    val ph = photos.sortedBy { it.sort }[page]
-                    AsyncImage(
-                        model = ph.url,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
+                    val ph = sortedPhotos.getOrNull(page)
+                    if (ph != null) {
+                        AsyncImage(
+                            model = ph.url,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 28.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x33FFFFFF))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        "${pagerState.currentPage + 1} / ${sortedPhotos.size}",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -334,7 +433,7 @@ fun PatientDetailScreen(
             ) { Icon(Icons.Default.Close, "Закрыть", tint = Color.White) }
             IconButton(
                 onClick = {
-                    val ph = photos.sortedBy { it.sort }.getOrNull(pagerState.currentPage)
+                    val ph = sortedPhotos.getOrNull(pagerState.currentPage)
                     if (ph != null) Db.delete("patients/$patientId/photos/${ph.id}")
                     if (photos.size <= 1) fullIndex = null
                 },
@@ -347,41 +446,77 @@ fun PatientDetailScreen(
 }
 
 @Composable
-private fun AddRequestForm(patientId: String, reqDict: List<com.mypractice.patients.data.ReqDict>) {
+private fun RequestRow(patientId: String, pr: PatientReq, reqDict: List<ReqDict>) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                reqDict.find { it.id == pr.requestId }?.title ?: "—",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                listOf(fmtDateRu(pr.date), pr.comment).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = { Db.delete("patients/$patientId/requests/${pr.id}") }) {
+            Icon(
+                Icons.Default.Delete,
+                "Удалить",
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddRequestForm(patientId: String, reqDict: List<ReqDict>) {
     var requestId by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var comment by remember { mutableStateOf("") }
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1.2f)) {
-            Dropdown(
-                "Запрос",
-                reqDict.map { it.id to it.title },
-                requestId,
-                { requestId = it },
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Dropdown(
+            "Запрос",
+            reqDict.map { it.id to it.title },
+            requestId,
+            { requestId = it },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                MaskedField(
+                    "Дата",
+                    date,
+                    { date = it },
+                    ::maskDateRu,
+                    placeholder = "ДД.ММ.ГГГГ",
+                )
+            }
+            Box(Modifier.weight(1.3f)) {
+                Field("Комментарий", comment, { comment = it })
+            }
         }
-        Box(Modifier.weight(1f)) {
-            MaskedField(
-                "Дата",
-                date,
-                { date = it },
-                ::maskDateRu,
-                placeholder = "ДД.ММ.ГГГГ",
-            )
-        }
-        TextButton(
+        GradientButton(
+            text = "Добавить запрос",
+            enabled = requestId.isNotBlank(),
             onClick = {
-                if (requestId.isBlank()) return@TextButton
                 Db.set(
                     "patients/$patientId/requests/${Db.newId("patients/$patientId/requests")}",
                     mapOf("requestId" to requestId, "date" to parseDateRu(date), "comment" to comment.trim()),
                 )
                 requestId = ""; date = ""; comment = ""
             },
-            enabled = requestId.isNotBlank(),
-        ) { Text("Добавить") }
+        )
+        if (reqDict.isEmpty()) {
+            Text(
+                "Справочник запросов пуст (вкладка «Справочники»)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
-    if (reqDict.isEmpty()) Text("Справочник запросов пуст (вкладка «Справочники»)", style = MaterialTheme.typography.bodySmall)
-    Field("Комментарий к запросу", comment, { comment = it })
 }

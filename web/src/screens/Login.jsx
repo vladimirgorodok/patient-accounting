@@ -32,7 +32,9 @@ export default function Login() {
       </div>
       <form className="card login-form" onSubmit={submit}>
         <div className="brand" style={{ marginBottom: 8 }}>
-          <span className="brand-mark">П</span>
+          <span className="brand-mark">
+            <img src="./brand-mark.png" alt="" />
+          </span>
           <span>
             Практика
             <small>учёт пациентов</small>

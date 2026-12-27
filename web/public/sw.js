@@ -2,7 +2,7 @@
    Same-origin GET requests: network first, cache fallback.
    Supabase/API requests pass straight through to the network. */
 
-const CACHE = 'praktika-shell-v2';
+const CACHE = 'praktika-shell-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
