@@ -129,6 +129,10 @@ private fun Root() {
         Screen.Dictionaries to ("Справочники" to Icons.Default.MenuBook),
         Screen.Report to ("Отчёт" to Icons.Default.Description),
     )
+    // Detail screens bring their own back-arrow header, so the brand bar is only
+    // shown on the four root tabs.
+    val showBrandBar = screen is Screen.Patients || screen is Screen.Calendar ||
+        screen is Screen.Dictionaries || screen is Screen.Report
 
     Scaffold(
         modifier = Modifier
@@ -137,38 +141,40 @@ private fun Root() {
             .navigationBarsPadding(),
         containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0),
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        BrandMark()
-                        Column {
-                            Text(
-                                "Практика",
-                                fontWeight = FontWeight.ExtraBold,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                "учёт пациентов",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            if (showBrandBar) {
+                TopAppBar(
+                    windowInsets = WindowInsets(0),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            BrandMark()
+                            Column {
+                                Text(
+                                    "Практика",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    "учёт пациентов",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showTheme = true }) {
-                        Icon(Icons.Default.Palette, "Оформление")
-                    }
-                    IconButton(onClick = { scope.launch { supabase.auth.signOut() } }) {
-                        Icon(Icons.Default.Logout, "Выйти")
-                    }
-                },
-            )
+                    },
+                    actions = {
+                        IconButton(onClick = { showTheme = true }) {
+                            Icon(Icons.Default.Palette, "Оформление")
+                        }
+                        IconButton(onClick = { scope.launch { supabase.auth.signOut() } }) {
+                            Icon(Icons.Default.Logout, "Выйти")
+                        }
+                    },
+                )
+            }
         },
         bottomBar = {
             NavigationBar(
@@ -198,27 +204,38 @@ private fun Root() {
                 PatientsScreen(onOpen = { screen = Screen.Patient(it) })
             }
 
-            is Screen.Patient -> PatientDetailScreen(
-                patientId = s.id,
-                onBack = { screen = Screen.Patients },
-                onOpenSession = { screen = Screen.Session(it, s.id, Screen.Patient(s.id)) },
-                onAddSession = { screen = Screen.Session("", s.id, Screen.Patient(s.id)) },
-            )
+            is Screen.Patient -> androidx.compose.foundation.layout.Box(content) {
+                PatientDetailScreen(
+                    patientId = s.id,
+                    onBack = { screen = Screen.Patients },
+                    onOpenSession = { screen = Screen.Session(it, s.id, Screen.Patient(s.id)) },
+                    onAddSession = { screen = Screen.Session("", s.id, Screen.Patient(s.id)) },
+                )
+            }
 
-            is Screen.Calendar -> CalendarScreen(
-                onOpenSession = { id -> screen = Screen.Session(id, "", Screen.Calendar) },
-                onAddSession = { patientId -> screen = Screen.Session("", patientId, Screen.Calendar) },
-            )
+            is Screen.Calendar -> androidx.compose.foundation.layout.Box(content) {
+                CalendarScreen(
+                    onOpenSession = { id -> screen = Screen.Session(id, "", Screen.Calendar) },
+                    onAddSession = { patientId -> screen = Screen.Session("", patientId, Screen.Calendar) },
+                )
+            }
 
-            is Screen.Session -> SessionEditScreen(
-                sessionId = s.id,
-                patientId = s.patientId,
-                onBack = { screen = s.backTo },
-                onOpenPatient = { screen = Screen.Patient(it) },
-            )
+            is Screen.Session -> androidx.compose.foundation.layout.Box(content) {
+                SessionEditScreen(
+                    sessionId = s.id,
+                    patientId = s.patientId,
+                    onBack = { screen = s.backTo },
+                    onOpenPatient = { screen = Screen.Patient(it) },
+                )
+            }
 
-            is Screen.Dictionaries -> DictionariesScreen()
-            is Screen.Report -> ReportScreen(onOpenSession = { screen = Screen.Session(it, "", Screen.Report) })
+            is Screen.Dictionaries -> androidx.compose.foundation.layout.Box(content) {
+                DictionariesScreen()
+            }
+
+            is Screen.Report -> androidx.compose.foundation.layout.Box(content) {
+                ReportScreen(onOpenSession = { screen = Screen.Session(it, "", Screen.Report) })
+            }
         }
     }
 
