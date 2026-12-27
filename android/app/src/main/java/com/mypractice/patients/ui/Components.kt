@@ -21,8 +21,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
@@ -45,6 +47,40 @@ fun Field(
         singleLine = singleLine,
         visualTransformation = if (password) PasswordVisualTransformation()
         else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * Text field that applies [mask] to every edit and keeps the cursor at the end.
+ *
+ * The String overload of OutlinedTextField keeps the old cursor offset when the
+ * mask inserts separators (dots in "27.12.2026"), so digits after the second one
+ * were inserted before the dot and the date came out scrambled ("27.22.2601").
+ * Holding a TextFieldValue with the selection pinned to the end fixes it.
+ */
+@Composable
+fun MaskedField(
+    label: String,
+    value: String,
+    onValue: (String) -> Unit,
+    mask: (String) -> String,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Number,
+    placeholder: String? = null,
+) {
+    val tfv = remember(value) { TextFieldValue(value, selection = TextRange(value.length)) }
+    OutlinedTextField(
+        value = tfv,
+        onValueChange = { nv ->
+            val masked = mask(nv.text)
+            if (masked != value) onValue(masked)
+        },
+        label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
+        singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         shape = MaterialTheme.shapes.small,
         modifier = modifier.fillMaxWidth(),

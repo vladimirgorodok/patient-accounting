@@ -137,11 +137,11 @@ private fun AddPatientDialog(onDismiss: () -> Unit, onSave: (String, String, Str
                 Field("Фамилия", last, { last = it })
                 Field("Имя", first, { first = it })
                 Field("Отчество", middle, { middle = it })
-                Field(
+                MaskedField(
                     "Дата рождения",
                     dob,
-                    { dob = maskDateRu(it) },
-                    keyboardType = KeyboardType.Number,
+                    { dob = it },
+                    ::maskDateRu,
                     placeholder = "ДД.ММ.ГГГГ",
                 )
                 Field("Адрес", address, { address = it })

@@ -196,11 +196,11 @@ fun PatientDetailScreen(
             Field("Фамилия", last, { last = it; saved = false })
             Field("Имя", first, { first = it; saved = false })
             Field("Отчество", middle, { middle = it; saved = false })
-            Field(
+            MaskedField(
                 "Дата рождения",
                 dob,
-                { dob = maskDateRu(it); saved = false },
-                keyboardType = KeyboardType.Number,
+                { dob = it; saved = false },
+                ::maskDateRu,
                 placeholder = "ДД.ММ.ГГГГ",
             )
             Field("Адрес", address, { address = it; saved = false }, singleLine = false)
@@ -362,11 +362,11 @@ private fun AddRequestForm(patientId: String, reqDict: List<com.mypractice.patie
             )
         }
         Box(Modifier.weight(1f)) {
-            Field(
+            MaskedField(
                 "Дата",
                 date,
-                { date = maskDateRu(it) },
-                keyboardType = KeyboardType.Number,
+                { date = it },
+                ::maskDateRu,
                 placeholder = "ДД.ММ.ГГГГ",
             )
         }

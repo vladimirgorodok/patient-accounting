@@ -141,11 +141,11 @@ fun SessionEditScreen(
             }
 
             Dropdown("Тип", TYPES, type, { type = it })
-            Field(
+            MaskedField(
                 "Дата и время",
                 datetime,
-                { datetime = maskDateTimeRu(it) },
-                keyboardType = KeyboardType.Number,
+                { datetime = it },
+                ::maskDateTimeRu,
                 placeholder = "ДД.ММ.ГГГГ ЧЧ:ММ",
             )
             Field("Длительность, мин", duration, { duration = it }, keyboardType = KeyboardType.Number)
@@ -163,11 +163,11 @@ fun SessionEditScreen(
 
             SectionTitle("Оплата")
             Field("Сумма оплаты, ₽", amount, { amount = it }, keyboardType = KeyboardType.Number)
-            Field(
+            MaskedField(
                 "Дата оплаты",
                 paymentDate,
-                { paymentDate = maskDateRu(it) },
-                keyboardType = KeyboardType.Number,
+                { paymentDate = it },
+                ::maskDateRu,
                 placeholder = "ДД.ММ.ГГГГ",
             )
 
@@ -192,11 +192,11 @@ fun SessionEditScreen(
                     keyboardType = KeyboardType.Number,
                     placeholder = "пусто = не перечислено",
                 )
-                Field(
+                MaskedField(
                     "Дата перечисления",
                     paidAt,
-                    { paidAt = maskDateRu(it) },
-                    keyboardType = KeyboardType.Number,
+                    { paidAt = it },
+                    ::maskDateRu,
                     placeholder = "ДД.ММ.ГГГГ",
                 )
                 Text(
