@@ -13,8 +13,8 @@ android {
         applicationId = "com.mypractice.patients"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.10"
+        versionCode = 10
+        versionName = "1.11"
     }
 
     // Signing only when CI provides KS_PASS (repo secret); local builds stay unsigned.

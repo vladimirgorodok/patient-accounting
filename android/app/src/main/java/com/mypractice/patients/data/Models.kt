@@ -58,7 +58,7 @@ fun maskDateTimeRu(raw: String): String {
     val date = maskDateRu(digits.take(8))
     if (digits.length <= 8) return date
     var out = date + " " + digits.substring(8, minOf(10, digits.length))
-    if (digits.length > 10) out += ":" + digits.substring(10, 12)
+    if (digits.length > 10) out += ":" + digits.substring(10, minOf(12, digits.length))
     return out
 }
 
